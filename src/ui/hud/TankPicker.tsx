@@ -20,7 +20,7 @@ import { sfx } from '@/audio/sfx';
 import { useShell } from '../common/shellStore';
 import { TANK_STATUS_WORD } from '../common/tankStatus';
 import { filterRows, pickRows, PICK_SEARCH_FROM, type PickRow } from './tankPickRows';
-import { focusTank } from './TankBar';
+import { goToTank } from './TankBar';
 
 const ICON = { good: CircleCheck, watch: TriangleAlert, danger: OctagonAlert } as const;
 
@@ -51,7 +51,7 @@ export function TankPicker() {
   const close = () => useShell.getState().set({ popover: null });
   const pick = (id: string) => {
     sfx('click');
-    if (id !== useUI.getState().focusedTankId) focusTank(id);
+    if (id !== useUI.getState().focusedTankId) goToTank(id);
     close();
   };
   const rowButtons = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-pick-row]') ?? [])];

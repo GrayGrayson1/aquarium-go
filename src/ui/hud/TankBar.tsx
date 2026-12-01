@@ -27,8 +27,11 @@ import { WhatNextButton } from '../next/WhatNext'; // chunk 21 (C)
 import { ErrorBoundary } from '../common/ErrorBoundary'; // chunk 23 (IDEAS 6)
 import { retryingImport } from '../common/lazyRetry'; // chunk 23 (review 1, finding 3)
 
-/** Go to this tank (the arrows, the [ and ] keys and the tank picker). */
-export function focusTank(id: string) {
+/**
+ * Go to this tank (the arrows, the [ and ] keys and the tank picker): what the bar shows only, no leave guard, no card.
+ * Not ./alertsCommon.ts's `focusTank`, which guards a leave and opens the card (chunk 23 review 1, finding 10).
+ */
+export function goToTank(id: string) {
   const ui = useUI.getState();
   ui.set({ focusedTankId: id, selectedCreatureId: null, followCreatureId: null, cameraMode: ui.cameraMode === 'follow' ? 'front' : ui.cameraMode });
 }
@@ -40,7 +43,7 @@ export function cycleTank(dir: 1 | -1) {
   const i = Math.max(0, g.tankOrder.indexOf(ui.focusedTankId ?? ''));
   const n = (i + dir + g.tankOrder.length) % g.tankOrder.length;
   sfx('click');
-  focusTank(g.tankOrder[n]);
+  goToTank(g.tankOrder[n]);
 }
 
 /**
