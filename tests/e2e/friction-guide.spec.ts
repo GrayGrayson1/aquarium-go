@@ -260,9 +260,16 @@ test.describe('The guide on a computer (1440×900)', () => {
     const sawDone = await watch(page, 'reading', `!document.querySelector('[data-testid="tank-card"]') && ${doneShown('habitat', 'The water is in good shape.')}`);
     await page.locator('[data-guide-showme]').click(); // "Open the tank card"
     await expect(tid(page, 'tank-card')).toBeVisible();
+    // (chunk 23, B-234 o: the guide's step is read in a capture listener at the press itself, as nav.spec's B7 reads the
+    // list's place; read one round trip after the click, it could already have moved on)
+    await page.evaluate(() => {
+      const w = window as unknown as { __stepAtPress?: number; __AQ: { summary(): { tutorial: { step: number } } } };
+      delete w.__stepAtPress;
+      document.addEventListener('pointerdown', () => { w.__stepAtPress ??= w.__AQ.summary().tutorial.step; }, { capture: true, once: true });
+    });
     await page.locator('[data-testid="tank-card"] [data-param="temp"]').first().click(); // the betta's: the temperature
     // (the re-check: on a slow machine the click can land after the reading has counted, and then it is use; say so)
-    expect((await aq<{ tutorial: { step: number } }>(page, 'summary')).tutorial.step, 'the click landed while the water step was still to do').toBe(3);
+    expect(await page.evaluate(() => (window as unknown as { __stepAtPress?: number }).__stepAtPress), 'the click landed while the water step was still to do').toBe(3);
     await expect(page.locator('.ag-coach-pill')).toContainText('A leaf to lounge on');
     await expect(tid(page, 'tank-card')).toBeHidden({ timeout: 15_000 });
     await expect.poll(sawDone).toBe(true);
