@@ -87,6 +87,9 @@
 .pn-head__titles { flex: 1; min-width: 0; }
 .pn-head__title { margin: 0; font-family: var(--font-display); font-weight: 560; font-size: calc(24px * var(--text-scale)); letter-spacing: 0.005em; line-height: 1.1; }
 .pn-head__sub { margin-top: 3px; color: var(--c-ink-3); font-size: calc(12.5px * var(--text-scale)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* chunk 23 (B-234 d): a shared shop's member with a limit, at the top of the Market (a phone hides the subtitle) */
+.pn-canspend { margin: 0 0 10px; }
+.pn-canspend > svg { vertical-align: -2px; }
 .pn-head__btn { flex: none; background: rgba(255, 255, 255, 0.04); }
 .pn-head__toolbar { margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pn-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 18px var(--pn-pad) 28px; outline: none; scrollbar-width: thin; scrollbar-color: rgba(200, 235, 245, 0.18) transparent; overscroll-behavior: contain; }
