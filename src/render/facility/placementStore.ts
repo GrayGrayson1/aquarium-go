@@ -13,6 +13,9 @@ export interface PlacementStore {
   /** Last validation message for the UI (e.g. "Too close to the 20 Gallon Long"). */
   message: string | null;
   valid: boolean;
+  /** chunk 23 (B-234 b) — counts the room chips' "Free spot" presses: the ghost moves to a free spot at each. */
+  freeAsk: number;
+  askFreeSpot: () => void;
   setWaterClass: (w: WaterClass | null) => void;
   rotate: (by?: number) => void;
   reset: () => void;
@@ -24,6 +27,8 @@ export const usePlacementStore = create<PlacementStore>((set, get) => ({
   rotY: null,
   message: null,
   valid: false,
+  freeAsk: 0,
+  askFreeSpot: () => set({ freeAsk: get().freeAsk + 1 }),
   setWaterClass: (w) => set({ waterClass: w }),
   rotate: (by = Math.PI / 2) => {
     const cur = get().rotY ?? 0;

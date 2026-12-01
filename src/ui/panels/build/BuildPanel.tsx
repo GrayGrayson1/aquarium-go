@@ -36,6 +36,7 @@ import { Chip, Seg, Select, EmptyState, SectionHead, Callout, Bar, Checkbox, Til
 import { FacilityUpgradeCard } from '../common/FacilityUpgrade';
 import { EquipRow } from '../market/Supplies';
 import { takeOfferReturn, clearOfferReturn, peekOfferReturn } from '../market/offerReturn'; // lane:qa-play
+import { offerNeed, returnToOfferAfterPlacing } from './fromOffer'; // chunk 23 (B-234 b, c)
 import { wholeMoney } from '@/ui/common/moneyShort'; // audit 2026-11-17 (F11)
 import { getGame } from '@/state/game'; // lane:qa-play
 import { orderedTanks, gallonsOf, unlocked, livingInTank } from '../common/derive';
@@ -245,12 +246,14 @@ function TanksTab({ g, startWc }: { g: GameState; /** chunk 19 (B5): Find anythi
   const [seeded, setSeeded] = useState(true);
   const [buyable, setBuyable] = useState(false); // chunk 19 (QOL-003): only the sizes you can buy now
   const [a, b] = WATER_CLASS_TINT[wc];
+  const need = safe(() => offerNeed(g), null); // chunk 23 (B-234 c): from a shop offer, the size its animals need
 
   const place = (tier: TankTier) => {
     // Audit 2026-11-17 (G24): a turn left by a placement cancelled from the hint doesn't carry over to this tank
     usePlacementStore.getState().reset();
     // chunk 19 (QOL-001) — Build stays open beside the room (computers) or steps aside and comes back (phones)
     startToolFromPanel({ tool: 'tank_place', placingTankTierId: tier.id, movingTankId: null, placingWaterClass: wc, placingSeeded: seeded, view: 'facility', panelTarget: null });
+    returnToOfferAfterPlacing(); // chunk 23 (B-234 b): from a shop offer, back to it once placed (as Quick buy)
     useUI.getState().toast(tankPlaceToast(tier.name, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches), 'info');
   };
   const quick = (tier: TankTier) => {
@@ -313,6 +316,14 @@ function TanksTab({ g, startWc }: { g: GameState; /** chunk 19 (B5): Find anythi
             A brand-new tank needs to cycle: beneficial bacteria take time to grow before animals can move in safely.
           </Callout>
         )}
+        {need && (
+          <p className="pn-small pn-tier-need" data-testid="build-tanks-need">
+            <Info size={13} aria-hidden />
+            <span>
+              {need.who} need at least {need.gallons} gallons as adults. The sizes marked <strong>Big enough</strong> fit them.
+            </span>
+          </p>
+        )}
         <div className="pn-tiers">
           {buyable && !TANK_TIERS.some((t) => unlocked(g, t.unlock) && g.finance.money >= safe(() => tankKitPrice(t.id, wc, seeded, g).total, t.price)) && (
             <p className="pn-small pn-muted">Nothing you can buy right now.</p>
@@ -334,6 +345,11 @@ function TanksTab({ g, startWc }: { g: GameState; /** chunk 19 (B5): Find anythi
                     <span className="pn-tier__gal">{tier.gallons.toLocaleString('en-US')}</span>
                     <span className="pn-tier__unit">gal</span>
                     <span className="pn-tier__name">{tier.name}</span>
+                    {need && tier.gallons >= need.gallons && (
+                      <span className="pn-tier__fits" data-testid={`build-tank-fits-${tier.id}`}>
+                        Big enough
+                      </span>
+                    )}
                   </div>
                   <div className="pn-tiny pn-muted">
                     {tier.dimsIn.l} × {tier.dimsIn.w} × {tier.dimsIn.h} in · {titleCase(tier.material)} · {tier.glassMm} mm

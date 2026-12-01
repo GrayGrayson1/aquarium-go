@@ -8,10 +8,12 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Map as MapIcon, Scan } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LocateFixed, Map as MapIcon, Scan } from 'lucide-react';
 import { resetFacilityView } from '@/render/camera/CameraRig';
 import { useFacilityOverflow } from '@/render/camera/facilityOverflow';
 import { sfx } from '@/audio/sfx';
+import { useUI } from '@/state/ui';
+import { usePlacementStore } from '@/render/facility/placementStore';
 import { useMedia } from '../common/safe';
 import { go } from '../nav/router'; // lane:automation (chunk 5)
 
@@ -37,6 +39,9 @@ export function onScreen(el: (Pick<Element, 'getClientRects'> & { checkVisibilit
 
 export function RoomViewChip() {
   const fine = useMedia('(hover: hover) and (pointer: fine)');
+  // chunk 23 (B-234 b) — while a tank is being placed, the map led away from it (Operations › Map, dropping the
+  // placement): "Free spot" takes its place, moving the ghost to a spot that fits and the camera to it (PlacementGhost)
+  const placing = useUI((s) => s.tool === 'tank_place');
   const [hint, setHint] = useState(() => !hintSeen());
   const hintRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -91,19 +96,36 @@ export function RoomViewChip() {
         </button>
         {/* lane:automation (chunk 5, DESIGN-S3D §5.6; NAV-023) — a link to Operations › Map, not a toggle; closing the
             Map returns to the room view (the view isn't part of the address) */}
-        <button
-          type="button"
-          className="ag-camchip ag-camchip--map"
-          data-testid="room-facility-map"
-          onClick={() => {
-            sfx('open');
-            setHint(false);
-            go({ kind: 'panel', panel: 'operations', tab: 'map' });
-          }}
-        >
-          <MapIcon size={15} aria-hidden />
-          <span>Facility map</span>
-        </button>
+        {placing ? (
+          <button
+            type="button"
+            className="ag-camchip ag-camchip--map"
+            data-testid="room-free-spot"
+            title="Show a spot where the tank fits"
+            onClick={() => {
+              sfx('click');
+              setHint(false);
+              usePlacementStore.getState().askFreeSpot();
+            }}
+          >
+            <LocateFixed size={15} aria-hidden />
+            <span>Free spot</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ag-camchip ag-camchip--map"
+            data-testid="room-facility-map"
+            onClick={() => {
+              sfx('open');
+              setHint(false);
+              go({ kind: 'panel', panel: 'operations', tab: 'map' });
+            }}
+          >
+            <MapIcon size={15} aria-hidden />
+            <span>Facility map</span>
+          </button>
+        )}
       </div>
     </div>
   );
