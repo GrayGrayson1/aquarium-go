@@ -2,7 +2,7 @@
  * Settings (ui.panel === 'settings'): sound, graphics, accessibility, gameplay, saves and credits.
  * Works on the title screen and in game. OWNER: lane "ui-shell".
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -36,7 +36,7 @@ import { useRenderQuality } from '@/render/shared/quality'; // lane:pc-perf
 import type { QualityLevel } from '@/types';
 import { sfx } from '@/audio/sfx';
 import { Sheet } from '../common/Sheet';
-import { useMedia, SHORT_LANDSCAPE_QUERY } from '../common/safe'; // chunk 22 (A-7)
+import { useMedia, MOBILE_QUERY, SHORT_LANDSCAPE_QUERY } from '../common/safe'; // chunk 22 (A-7)
 import { Button, Row, Segmented, Slider, Tabs, Toggle, Section, Modal } from '../kit';
 import { usePrefs } from '../common/prefs';
 import { listSlots, saveNow, saveBeforeLeaving, exportCurrent, importFile, loadIntoGame, deleteSlot, SAVE_SLOTS, slotLabel, watchSaves, timeAgo, isSameGame, loadKeepAdvice, freeSaveSlot, type SaveMeta } from '../common/saves';
@@ -52,6 +52,7 @@ import { onScreen, useShared } from '../shared/store';
 import { leaveSharedShop } from '../shared/session';
 import { SHARED_WORDS } from '../shared/words';
 import { startTour } from '../tutorial/tourStore'; // chunk 19 (ADR-0055 decision 7, QOL-008)
+import { ErrorBoundary } from '../common/ErrorBoundary'; // chunk 23 (B-17)
 
 type Tab = 'general' | 'display' | 'saves' | 'account' | 'notifications' | 'about';
 /** chunk 8 (REL-031) — Account only where Social exists (`socialAvailable()`). */
@@ -214,7 +215,26 @@ function DisplayTab() {
           </div>
         </Row>
       </Section>
+      <KeysSection />
     </>
+  );
+}
+
+/**
+ * chunk 23 (B-234 j, finding B-17) — the keyboard shortcuts (a computer only: a phone has no keys). Their own small
+ * chunk, fetched when this tab opens on a computer (the main chunk has almost no room); if it can't be fetched the
+ * tab simply ends without them.
+ */
+const KeysSectionLazy = lazy(() => import('./KeysSection'));
+function KeysSection() {
+  const phone = useMedia(MOBILE_QUERY);
+  if (phone) return null;
+  return (
+    <ErrorBoundary name="settings keys" fallback={null}>
+      <Suspense fallback={null}>
+        <KeysSectionLazy />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

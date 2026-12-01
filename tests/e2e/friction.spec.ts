@@ -160,37 +160,50 @@ test.describe('Friction fixes on a computer (1440×900)', () => {
   });
 });
 
+/**
+ * chunk 23 (B-234 o iv) — the tour's file on the dev server (`/src/ui/tutorial/Tour.tsx`) and in a production build
+ * (`/assets/Tour-<hash>.js`), and whether the tour runs through `__AQ` (not the store's dev-server path), so these
+ * cases also run against a production preview with E2E_REUSE=1.
+ */
+const TOUR_FILE = /(\/tutorial\/Tour\.tsx|\/assets\/Tour-[\w-]+\.js)(\?.*)?$/;
+const tourRunning = (page: Page) => aq<boolean>(page, 'tourRunning');
+
 test.describe('The tour as its own chunk (chunk 22)', () => {
-  test('it starts as before; if its file can’t be fetched the tour ends and says so', async ({ page }) => {
+  test('it starts as before; if its file can’t be fetched the tour ends and says so', async ({ page: first, browser, baseURL }) => {
+    const start = (p: Page) => p.evaluate(() => { location.hash = '#/settings/play'; }).then(() => p.getByRole('button', { name: 'Show me around' }).click());
+    await game(first);
+    await start(first);
+    await expect(first.locator('.ag-tour, [data-testid="tour-card"]').first()).toBeVisible();
+    await first.keyboard.press('Escape');
+    await expect(first.locator('.ag-tour, [data-testid="tour-card"]')).toHaveCount(0);
+    // a fresh page whose tour file never arrives (it is also fetched a few seconds after start: that fails too). In a
+    // context of its own (chunk 23, B-234 o iv): on a production build the first page's copy of the hashed file is in
+    // the browser's cache, and WebKit takes it from there without a request to refuse
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, baseURL });
+    const page = await ctx.newPage();
+    await page.route(TOUR_FILE, (r) => r.abort());
     await game(page);
-    const start = () => page.evaluate(() => { location.hash = '#/settings/play'; }).then(() => page.getByRole('button', { name: 'Show me around' }).click());
-    await start();
-    await expect(page.locator('.ag-tour, [data-testid="tour-card"]').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.ag-tour, [data-testid="tour-card"]')).toHaveCount(0);
-    // a fresh page whose tour file never arrives (it is also fetched a few seconds after start: that fails too)
-    await page.route(/tutorial\/Tour/, (r) => r.abort());
-    await game(page);
-    await start();
+    await start(page);
     await expect(tid(page, 'toast').filter({ hasText: 'The tour didn’t load' }).first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.querySelectorAll('.ag-tour, [data-testid="tour-card"]').length)).toBe(0);
     // the tour has ended, not just failed to draw (reveals and the guide wait while it "runs"): the app's own store
-    const running = () => page.evaluate(async () => ((await import(/* @vite-ignore */ `${location.origin}/src/ui/tutorial/tourStore.ts`)) as { useTour: { getState(): { running: boolean } } }).useTour.getState().running);
+    const running = () => tourRunning(page);
     await expect.poll(running).toBe(false);
     // and a second start says so again (a tour stuck "running" would make it do nothing)
     await tid(page, 'toast').filter({ hasText: 'The tour didn’t load' }).first().getByRole('button').first().click().catch(() => undefined);
     await expect(tid(page, 'toast').filter({ hasText: 'The tour didn’t load' })).toHaveCount(0, { timeout: 20_000 });
-    await start();
+    await start(page);
     await expect(tid(page, 'toast').filter({ hasText: 'The tour didn’t load' }).first()).toBeVisible();
     await expect.poll(running).toBe(false);
+    await ctx.close();
   });
 
   test('a tour file that never arrives ends the tour after a wait, and says so', async ({ page }) => {
-    await page.route(/tutorial\/Tour/, () => undefined); // held: neither answered nor refused
+    await page.route(TOUR_FILE, () => undefined); // held: neither answered nor refused
     await game(page);
     await page.evaluate(() => { location.hash = '#/settings/play'; });
     await page.getByRole('button', { name: 'Show me around' }).click();
-    const running = () => page.evaluate(async () => ((await import(/* @vite-ignore */ `${location.origin}/src/ui/tutorial/tourStore.ts`)) as { useTour: { getState(): { running: boolean } } }).useTour.getState().running);
+    const running = () => tourRunning(page);
     await expect.poll(running).toBe(true);
     await expect(tid(page, 'toast').filter({ hasText: 'The tour didn’t load' }).first()).toBeVisible({ timeout: 20_000 });
     await expect.poll(running).toBe(false);

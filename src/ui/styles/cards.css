@@ -15,6 +15,13 @@
 .ag-chead__species em { font-family: var(--font-display); color: var(--c-ink-3); }
 .ag-chead__chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .ag-chead__sexnote { margin-top: 4px; font-size: calc(12px * var(--text-scale)); color: var(--c-ink-3); }
+/* chunk 23 (B-234 l): a phone held sideways. Only the name stays in the creature card's header; the portrait, the
+   species, the chips and the ribbons lead the scrolling body (.ag-chead--body), as the tank card's do (A-6). */
+.ag-chead--short { align-items: center; }
+.ag-chead--short .ag-cname__text { font-size: calc(20px * var(--text-scale)); }
+.ag-chead--body { margin-bottom: 14px; }
+.ag-chead--body .ag-chead__art { width: 56px; }
+.ag-ccard:has(.ag-chead--short) .ag-sheet__head { min-height: 58px; padding-top: 4px; padding-bottom: 8px; align-items: center; } /* 58: the one toast a sideways phone shows sits in this row */
 
 .ag-cbody { display: grid; gap: 0; }
 .ag-cactions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
@@ -264,6 +271,14 @@
 .ag-whatsnew { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: calc(13.5px * var(--text-scale)); line-height: 1.45; color: var(--c-ink-2); }
 .ag-credits { display: grid; gap: 8px; font-size: calc(12.5px * var(--text-scale)); line-height: 1.45; color: var(--c-ink-2); }
 .ag-credits strong { color: var(--c-ink); font-weight: 640; }
+/* chunk 23 (B-17) — Settings › Play & access › Keyboard */
+.ag-keys { display: grid; gap: 12px; }
+.ag-keys__title { margin: 0 0 4px; font-size: calc(12.5px * var(--text-scale)); font-weight: 640; color: var(--c-ink); }
+.ag-keys__list { margin: 0; display: grid; gap: 3px; }
+.ag-keys__line { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: baseline; font-size: calc(12.5px * var(--text-scale)); line-height: 1.45; color: var(--c-ink-2); }
+.ag-keys__line dt { display: flex; flex-wrap: wrap; gap: 3px; }
+.ag-keys__line dd { margin: 0; }
+.ag-keys kbd { min-width: 20px; padding: 0 5px; border: 1px solid var(--c-line); border-bottom-width: 2px; border-radius: 5px; background: var(--c-fill); color: var(--c-ink); font-family: inherit; font-size: calc(11.5px * var(--text-scale)); font-weight: 600; line-height: 1.5; text-align: center; }
 
 /* ───────── Responsive ───────── */
 @media (max-width: 720px) {
