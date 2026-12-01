@@ -86,20 +86,25 @@ import { endTour, useTour } from '../tutorial/tourStore'; // chunk 19 (ADR-0055 
  */
 type TourModule = typeof import('../tutorial/Tour');
 /**
- * chunk 23 (B-234 o ii) — after a failed fetch, Chromium answers every later import of the same address with the same
- * failure, without asking the server again (WebKit asks again). Its error names the address, so the next attempt
- * imports that address with a query of its own: a new fetch. (Same origin only; an engine whose error names no
- * address imports as before.)
+ * chunk 23 (B-234 o ii) — after a failed fetch, an engine may answer every later import of the same address with the
+ * same failure, without asking the server again (Chromium always; WebKit in a production build, where the chunk was
+ * also preloaded). So the next attempt imports the tour's address with a query of its own: a new fetch. The address
+ * is the one Chromium's error names, else the build's `modulepreload` link for the chunk; same origin, the tour's
+ * file only. With neither (WebKit on the dev server, which asks again by itself) it imports as before.
  */
 let tourRetry: { url: string; n: number } | null = null;
+const isTourFile = (url: string | undefined): url is string => {
+  try {
+    return !!url && new URL(url).origin === location.origin && /\/Tour[^/]*$/.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+};
 const loadTour = (): Promise<TourModule> =>
   (tourRetry ? (import(/* @vite-ignore */ `${tourRetry.url}${tourRetry.url.includes('?') ? '&' : '?'}retry=${++tourRetry.n}`) as Promise<TourModule>) : import('../tutorial/Tour')).catch((e: unknown) => {
-    const url = /https?:\/\/[^\s'"]+/.exec(e instanceof Error ? e.message : String(e))?.[0];
-    try {
-      if (url && new URL(url).origin === location.origin && /\/Tour[^/]*$/.test(new URL(url).pathname)) tourRetry = { url: url.replace(/[?&]retry=\d+$/, ''), n: tourRetry?.n ?? 0 };
-    } catch {
-      /* not an address */
-    }
+    const named = /https?:\/\/[^\s'"]+/.exec(e instanceof Error ? e.message : String(e))?.[0];
+    const url = isTourFile(named) ? named : [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((l) => l.href).find(isTourFile);
+    if (url) tourRetry = { url: url.replace(/[?&]retry=\d+$/, ''), n: tourRetry?.n ?? 0 };
     throw e;
   });
 /** chunk 23 (B-234 o ii) — a fresh lazy component per attempt: React keeps a failed one's error for good. */

@@ -83,9 +83,11 @@ describe('B-17: the keyboard list in Settings names every key the game binds', (
     expect(keyLabel('Backspace', false)).toBe('Backspace');
   });
 
-  it('Settings renders the list from keys.ts, on a computer only', () => {
+  it('Settings renders the list from keys.ts, on a computer only, loaded on demand', () => {
+    expect(src('ui/settings/KeysSection.tsx')).toMatch(/KEY_GROUPS\.map/);
     const s = src('ui/settings/SettingsPanel.tsx');
-    expect(s).toMatch(/KEY_GROUPS\.map/);
     expect(s).toMatch(/function KeysSection\(\) \{\s*const phone = useMedia\(MOBILE_QUERY\);\s*if \(phone\) return null;/);
+    expect(s).toMatch(/lazy\(\(\) => import\('\.\/KeysSection'\)\)/);
+    expect(s).not.toMatch(/from '\.\/keys'/); // (the list stays out of the main chunk)
   });
 });

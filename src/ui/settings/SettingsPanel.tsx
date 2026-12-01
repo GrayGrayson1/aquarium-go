@@ -2,7 +2,7 @@
  * Settings (ui.panel === 'settings'): sound, graphics, accessibility, gameplay, saves and credits.
  * Works on the title screen and in game. OWNER: lane "ui-shell".
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Volume2,
   VolumeX,
@@ -52,7 +52,7 @@ import { onScreen, useShared } from '../shared/store';
 import { leaveSharedShop } from '../shared/session';
 import { SHARED_WORDS } from '../shared/words';
 import { startTour } from '../tutorial/tourStore'; // chunk 19 (ADR-0055 decision 7, QOL-008)
-import { KEY_GROUPS, keyLabel } from './keys'; // chunk 23 (B-17)
+import { ErrorBoundary } from '../common/ErrorBoundary'; // chunk 23 (B-17)
 
 type Tab = 'general' | 'display' | 'saves' | 'account' | 'notifications' | 'about';
 /** chunk 8 (REL-031) — Account only where Social exists (`socialAvailable()`). */
@@ -220,33 +220,21 @@ function DisplayTab() {
   );
 }
 
-/** chunk 23 (B-234 j, finding B-17) — the keyboard shortcuts, from `./keys` (a computer only: a phone has no keys). */
+/**
+ * chunk 23 (B-234 j, finding B-17) — the keyboard shortcuts (a computer only: a phone has no keys). Their own small
+ * chunk, fetched when this tab opens on a computer (the main chunk has almost no room); if it can't be fetched the
+ * tab simply ends without them.
+ */
+const KeysSectionLazy = lazy(() => import('./KeysSection'));
 function KeysSection() {
   const phone = useMedia(MOBILE_QUERY);
   if (phone) return null;
-  const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
   return (
-    <Section title="Keyboard">
-      <div className="ag-keys" data-testid="settings-keys">
-        {KEY_GROUPS.map((g) => (
-          <div key={g.id} className="ag-keys__group">
-            <h4 className="ag-keys__title">{g.title}</h4>
-            <dl className="ag-keys__list">
-              {g.lines.map((l) => (
-                <div key={l.what} className="ag-keys__line">
-                  <dt>
-                    {l.keys.map((k) => (
-                      <kbd key={k}>{keyLabel(k, mac)}</kbd>
-                    ))}
-                  </dt>
-                  <dd>{l.what}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-    </Section>
+    <ErrorBoundary name="settings keys" fallback={null}>
+      <Suspense fallback={null}>
+        <KeysSectionLazy />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
