@@ -15,10 +15,13 @@ import { keeperOf, staffCapacity, staffLoad, staffUnlocked, tankLoad } from '@/s
 import { glow } from '../common/glow';
 import { safe } from '../common/safe';
 
-/** Open Visitors › Staff and bring `selector` (inside the panel) into view with a glow. */
-export function openStaffAt(selector: string): void {
+/**
+ * Open Visitors › Staff and bring `selector` (inside the panel) into view with a glow: a card or a section at the top,
+ * a button in the middle (so the card it belongs to, and whose it is, shows above it).
+ */
+export function openStaffAt(selector: string, block: ScrollLogicalPosition = 'start'): void {
   useUI.getState().set({ panel: 'visitors', panelTarget: 'tab:staff' });
-  glow(`[data-testid="panel-visitors"] ${selector}`, { block: 'start' });
+  glow(`[data-testid="panel-visitors"] ${selector}`, { block });
 }
 
 export interface KeeperWay {
@@ -26,6 +29,8 @@ export interface KeeperWay {
   label: string;
   /** What to glow in Visitors › Staff. */
   selector: string;
+  /** Where it lands on screen. */
+  block: ScrollLogicalPosition;
 }
 
 /**
@@ -42,11 +47,11 @@ export function noKeeperWay(g: GameState, tank: Tank): KeeperWay | null {
       return l.used + tankLoad(tank, m) <= l.capacity + 1e-9;
     });
     const who = room ?? aquarists[0];
-    return { label: 'Assign one', selector: `[data-testid="staff-edit-${who.id}"]` };
+    return { label: 'Assign one', selector: `[data-testid="staff-edit-${who.id}"]`, block: 'center' };
   }
   if (roster.length >= staffCapacity(g)) return null;
   const applying = (g.staff?.candidates ?? []).find((c) => c.role === 'aquarist');
-  return { label: 'Hire one', selector: applying ? `[data-testid="staff-candidate-${applying.id}"]` : '[data-testid="staff-hiring"]' };
+  return { label: 'Hire one', selector: applying ? `[data-testid="staff-candidate-${applying.id}"]` : '[data-testid="staff-hiring"]', block: 'start' };
 }
 
 /** The quiet line on the tank card when no keeper looks after this tank (nothing when there is one). */
@@ -61,7 +66,7 @@ export function NoKeeperLine({ game, tank }: { game: GameState; tank: Tank }) {
       title="No aquarist looks after this tank: you feed it and change its water. Open Staff"
       onClick={() => {
         sfx('open');
-        openStaffAt(way.selector);
+        openStaffAt(way.selector, way.block);
       }}
     >
       <UserPlus size={14} aria-hidden />

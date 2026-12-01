@@ -17,6 +17,9 @@ async function scenario(page: Page, id: string, name?: string): Promise<string> 
   await openApp(page, `/?scenario=${id}`);
   await page.waitForFunction(() => (window as unknown as { __AQ: { summary(): { screen: string } } }).__AQ.summary().screen === 'game', null, { timeout: 60_000 });
   await aq(page, 'dev.setSpeed', 0);
+  // (the scenario lab's own badge, a dev tool players never see, sits under the tank bar on a phone, over the top of the
+  // picker and the tank card's header: out of the way here)
+  await page.addStyleTag({ content: '[data-testid="lab-badge"] { display: none !important; }' });
   const tankId = await probe<string>(page, name ? `Object.values(g.tanks).find((t) => t.name === ${JSON.stringify(name)}).id` : 'g.tankOrder[0]');
   await aq(page, 'setUI', { view: 'tank', focusedTankId: tankId });
   await expect(tid(page, 'tank-open-card')).toBeVisible();
@@ -61,9 +64,14 @@ function suite(touch: boolean) {
     await expect(note).toBeVisible();
     await expect(note).toContainText('100 W Aquarium Heater is stuck on');
     // above the Automation rows (the approved order stays: Automation, then Equipment)
-    const noteBox = (await note.boundingBox())!;
-    const autoBox = (await tid(page, 'tank-card').locator('[data-fix="automation"]').boundingBox())!;
-    expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(autoBox.y + 1);
+    // (both boxes read in one frame: on a phone the sheet is still sliding up)
+    const order = await page.evaluate(() => {
+      const card = document.querySelector('[data-testid="tank-card"]')!;
+      const note = card.querySelector('[data-testid="tank-gear-failed"]')!.getBoundingClientRect();
+      const auto = card.querySelector('[data-fix="automation"]')!.getBoundingClientRect();
+      return { noteBottom: note.bottom, autoTop: auto.top };
+    });
+    expect(order.noteBottom).toBeLessThanOrEqual(order.autoTop + 1);
     const row = tid(page, 'tank-card').locator(`[data-fix="equip-${heater}"]`);
     if (touch) await expect(row).not.toBeInViewport(); // the reason for the line: on a phone the row starts off screen
     await press(tid(page, `tank-gear-failed-jump-${heater}`));
@@ -200,7 +208,7 @@ test.describe('Chunk 23, tank lane, on a computer (1440×900)', () => {
     await page.keyboard.press('o');
     await expect(tid(page, 'tank-picker-search')).toBeFocused();
     await expect(tid(page, 'tank-picker-search')).toHaveValue('gro');
-    await expect(tid(page, 'tank-picker').locator('[data-pick-row]')).toHaveCount(2); // Grouper, Axolotl Grotto
+    await expect(tid(page, 'tank-picker').locator('[data-pick-row]')).toHaveCount(3); // Grouper, Mangrove, Axolotl Grotto
     await page.keyboard.type('tto');
     await expect(tid(page, 'tank-picker').locator('[data-pick-row]')).toHaveCount(1);
     await page.keyboard.press('Enter');
