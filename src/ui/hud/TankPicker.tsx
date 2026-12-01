@@ -78,8 +78,9 @@ export function TankPicker() {
       to = Math.max(0, at - 1);
     } else if (e.key === 'Home') to = 0;
     else if (e.key === 'End') to = all.length - 1;
-    else if (searchable && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      // typing a letter on the list starts a search with it
+    else if (searchable && e.key.length === 1 && e.key !== ' ' && e.key !== '[' && e.key !== ']' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // typing a letter on the list starts a search with it ([ and ] aren't letters here: they still step through the
+      // tanks, as everywhere in the game; chunk 23 review 1, finding 8)
       e.preventDefault();
       e.stopPropagation();
       setQuery((q) => q + e.key);
