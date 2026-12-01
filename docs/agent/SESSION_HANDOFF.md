@@ -1,21 +1,52 @@
-# Session handoff: after chunk 22 (the friction pass: released as 0.11.1 on 2026-12-01)
+# Session handoff: after chunk 23 (what the friction pass left: on `next`; 0.11.2 waits for the owner)
 
 For the next agent on Aquarium Go. Chunk 8 was built by Marshall on 2026-10-19; chunk 9 by Chase the same day, at the
 owner's request ("Yes, start", ADR-0043 decision 8). The repo is the memory: `AGENTS.md`, `CLAUDE.md` and `PLAN.md`
 rule; this file is the order of work and the practical knowledge that makes it go smoothly. Replace or delete it when
 it's used up.
 
-## Chunk 22 (Captain 1): the friction pass, 0.11.1 on `next`
+## Chunk 23 (Captain 1): what the friction pass left, 0.11.2 on `next`
+
+- **What** (PLAN.md chunk 23; ADR-0059 has the owner's request and his answers O1 to O3): BACKLOG B-234 (a) to (o),
+  four of B-232 (a)'s guide cases, IDEAS 6 (a tank picker from the tank bar), and the answers: "What next?" puts
+  dying young first, every shop card shows its verdict, the phone pill says "Shared · 2". Five Opus 5.5 builders
+  (lanes guide, build, tank, market, misc), each in a worktree under `/Volumes/Dev/Projects/AquariumGo-wt/c23-*`,
+  merged into `next` (`3b304c0` to `7bd1730`).
+- **The shared build hash changes:** `src/data/quests.ts` ("A visitor!" counts a tip from an earlier step). Nothing
+  under `src/sim` or `src/types` changed; no save field, schema bump, command kind or dependency.
+- **Status:** built and merged on `next`. The four checks and the fresh review are the captain's (PLAN.md chunk 23,
+  "Checks" and "The review"). **Not released: `main` is 0.11.1 (`fd43b0f`); 0.11.2 waits for the owner's go-ahead
+  in the session.**
+- **To release** (only with the owner's yes in the session): the routine in the chunk 21 section below, **with the
+  shop server deployed first, before the Render static site** (the build hash changed, as for 0.11.0; PLAN.md
+  "Releases" step 4: never before `main`): merge `next` onto a fresh `origin/main` in the internal clone and push;
+  watch the Pages run; deploy the shop server from that `main` commit and check `/health` shows 0.11.2 with a new
+  `build`; then the Render static site; both `version.json` files; `npx vite-node scripts/shared-smoke.ts`. Players
+  in a shared shop on 0.11.1 are asked to reload once the server is up.
+- **Then:** the owner's reading of `docs/agent/design/CHUNK-23/WORDS.md` (and chunk 22's, O4), OWNER_QUESTIONS O5
+  (the phone pill's ▾ gave way to the count); BACKLOG B-235 (what chunk 23 left: the guide's five other cases first).
+- **The working files are outside the repo:** `/Volumes/Dev/Projects/AquariumGo-captain1/c23/` has the lane briefs
+  (`LANE-*.md`, `COMMON.md`), the builders' reports (`report-*.md`), their logs and screenshots (`shots-*`), and
+  `CAPTAIN-HANDOVER.md`. The worktrees `AquariumGo-wt/c23-*` are merged: safe to remove with `git worktree remove`.
+
+**Learned in chunk 23.**
+- *A worktree's name is in every spec's path:* a Playwright filter such as `c23-tank` matched every spec in the
+  `c23-tank` worktree. Give the spec's path (`tests/e2e/c23-tank.spec.ts`).
+- *Linked `node_modules` again:* three lanes saw `gameplay`, `move-tank`, `features` and `mobile` fail only on a
+  console 403 for the Inter font (Vite refuses the linked path). It is the worktree, not the code; allow the path in
+  the throwaway config or count only the internal clone's run.
+- *One stub shop server per lane, stopped by its port:* `pkill -f "node dist-server/main.js"` stops every lane's;
+  and running the shared cases many times hits the stub's join limit (restart it).
+- *Each lane's bundle figure is against the base:* five lanes each under 4,000 kB can add up past it; only the
+  merged build's figure counts.
+
+## Chunk 22 (Captain 1): the friction pass, released as 0.11.1
 
 - **What** (PLAN.md chunk 22; ADR-0058 has the owner's words): 35 small fixes for player friction, found by playing
   0.11.0, with no change to what anything does. Nothing under `src/sim`, `src/data` or `src/types` changed: **the
   shared build hash is the same as 0.11.0's** (`c14ae6b5b2a29ebf`), so the release is GitHub Pages and the Render
   static site; the shop server needs no deploy (check its `/health` build still matches after the release).
-- **Status:** released as 0.11.1 on 2026-12-01 (`main` = `fd43b0f` on Pages and the Render site; the shop server not deployed, its build unchanged; live smoke 27 of 27; PLAN.md "Releases"). Built on `next`; all four checks pass on the final code `f859bcb` (typecheck exit 0; 318 unit files, 4,859 tests; build exit 0, the main chunk 3,993.34 kB of 4,000; e2e 544 passed, 1 skipped, none failed; `859e938` before it the same). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). **Not released: `main` is still 0.11.0 (`2510248`); it waits for the owner's go-ahead.**
-- **To release** (only with the owner's yes in the session): the routine in the chunk 21 section below, without
-  the shop server step; then both `version.json` files and `npx vite-node scripts/shared-smoke.ts`.
-- **Then:** the owner's reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
-  questions); BACKLOG B-234 (the guide's waiting steps and "Buy & place" on a phone first); IDEAS 6.
+- **Status:** released as 0.11.1 on 2026-12-01 (`main` = `fd43b0f` on Pages and the Render site; the shop server not deployed, its build unchanged; live smoke 27 of 27; PLAN.md "Releases"). All four checks passed on the final code `f859bcb` (typecheck exit 0; 318 unit files, 4,859 tests; build exit 0, the main chunk 3,993.34 kB of 4,000; e2e 544 passed, 1 skipped, none failed). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). What it left became chunk 23.
 - **The working files are outside the repo:** `/Volumes/Dev/Projects/AquariumGo-captain1/` has `findings.md` (the
   46 findings and what became of each), the play scripts (`scripts/`), the screenshots (`shots/`), the checks'
   logs (`logs/`) and the review's diffs (`review/`). The builders' worktrees are

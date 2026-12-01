@@ -84,9 +84,16 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
    release is GitHub Pages and the Render static site only; the shop server needs no deploy. **Next:** his
    reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
    questions); BACKLOG B-234 (what the pass left, the guide's waiting steps first).
-10. **Chunk 23, what the friction pass left, is being built** (2026-12-01, ADR-0059; the brief below): BACKLOG
-    B-234 (a) to (o), IDEAS 6 and the owner's answers to OWNER_QUESTIONS O1 to O3, by five Opus 5.5 builders in
-    worktrees (`AquariumGo-wt/c23-*`), Captain 1 coordinating. Briefs: `/Volumes/Dev/Projects/AquariumGo-captain1/c23/`.
+10. **Chunk 23, what the friction pass left, is built and merged on `next`** (2026-12-01, ADR-0059; the section
+    below): BACKLOG B-234 (a) to (o), four of B-232 (a)'s guide cases, IDEAS 6 (a tank picker) and the owner's
+    answers to OWNER_QUESTIONS O1 to O3, by five Opus 5.5 builders in worktrees (`AquariumGo-wt/c23-*`), Captain 1
+    coordinating. The four checks and the fresh review are being run by the captain:
+    CHECKS: <captain fills in>
+    REVIEW: <captain fills in>
+    **The release, as 0.11.2, waits for the owner's go-ahead in the session.** `src/data/quests.ts` changed, so the
+    shared build hash changes: **the release deploys the shop server first** (after `main` and Pages, before the
+    Render static site), as 0.11.0 did. **Next:** his reading of `docs/agent/design/CHUNK-23/WORDS.md`,
+    OWNER_QUESTIONS O4 and O5; BACKLOG B-235 (what chunk 23 left).
 
 ## Status
 
@@ -116,7 +123,7 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 | 20 | The audit of 2026-11-17: a friendlier game with no dead ends (ADR-0056) | Done 2026-11-17 (released in 0.10.0; Chase, at the owner's request). 257 findings in ten areas fixed; the owner's ten answers built (AUD-001 to AUD-010). Its full run on `658f720`: typecheck, unit 4,761, build, e2e 414 of 415 (the one failure B-204's route walk in WebKit, 10 of 10 alone); `cf0f5cb` before it 415 of 415. Nine area reviews (6 blockers, fixed), three confirmation reviews (2 more, fixed) and a final review (no blockers; its four notes fixed) |
 | 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Done 2026-11-24, released as 0.11.0 (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
 | 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25, released as 0.11.1 on 2026-12-01 (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
-| 23 | What the friction pass left: B-234, IDEAS 6, the owner's answers O1 to O3 (ADR-0059) | Being built since 2026-12-01 (Captain 1 coordinating; five Opus 5.5 builders) |
+| 23 | What the friction pass left: B-234, IDEAS 6, the owner's answers O1 to O3 (ADR-0059) | Built and merged on `next` 2026-12-01 (Captain 1 coordinating; five Opus 5.5 builders). The four checks and the fresh review are the captain's (CHECKS: <captain fills in>; REVIEW: <captain fills in>). `src/data/quests.ts` changed, so the shared build hash changes and the release deploys the shop server first. Release as 0.11.2 waits for the owner's go-ahead |
 
 **Last full test runs:** chunk 22's final code `f859bcb`, the owner's Mac, 2026-11-25, from the internal-disk clone under
 `caffeinate -i -s`: typecheck passed; unit 318 files, 4,859 tests passed; build passed; e2e 544 passed, 1 skipped, none
@@ -2149,6 +2156,73 @@ friction for the player, we need to resolve that."
 - *The review.* A fresh review of `fa2a1ff..32f5650` (Opus 5.5, max effort): one blocker, Settings as a lazy chunk could never be opened again after one failed load (and the full pass then showed it broke the route walk): Settings went back into the main chunk and the tour took its place; and one should-fix, the guide's put-away closed a card under a keyboard player and a card the player had reopened: fixed, with the meet card's wait raised to 8 s. A confirmation review of the fixes: no blockers; a slower phone's own focus move counted as the player using the card (fixed), use before the step was done didn't count (fixed), a tour whose file never arrived stayed "running" (it now ends itself after 10 s), and a test that couldn't fail (reworked). A read-only re-check of those: no blockers; its two notes are in B-234 (o). Each new case was seen to fail without its fix.
 
 **Checks.** On the final code `f859bcb` (the owner's Mac, 2026-11-25, the internal-disk clone under `caffeinate -i -s`, nothing else running): `npm run typecheck` exit 0; `npm test` 318 files passed, 4,859 tests passed; `npm run build` exit 0 (the main chunk 3,993.34 kB of 4,000); `npm run e2e` 544 passed, 1 skipped (the Chromium-only case below), none failed, none flaky (1.0 h). `f859bcb` adds to `859e938` the fixes for three e2e cases that were intermittent on 0.11.0 as well, each traced to its cause and measured against 0.11.0 in a worktree (BACKLOG B-234 p): the phone route walk (a real defect: the stores wrote the old address back while an address change waited for its `hashchange`, so Back did nothing; `router.ts` `seenHash`; 2 of 16 on 0.11.0, then 20 of 20), `social.spec`'s network error (the test's own race with the stub's answer; 10 of 20, then 20 of 20) and `nav.spec`'s "back from an offer" (the test compared with the wrong place, and a list now notes its place at a press; 5 of 24 in WebKit, then 48 of 48); a read-only review of them found no blockers. Before it, on `859e938` (the owner's Mac, 2026-11-25, the internal-disk clone under `caffeinate -i -s`, nothing else running): `npm run typecheck` exit 0; `npm test` 318 files passed, 4,858 tests passed; `npm run build` exit 0 (the main chunk 3,993.19 kB of 4,000); `npm run e2e` 544 passed, 1 skipped, none failed, none flaky (1.1 h). The skip is one new case that slows the processor through Chrome's own protocol and so runs in Chromium only (it passed there). Before it: `32f5650` (the first merge, Settings loaded on demand): typecheck, unit 318 files and 4,858 tests and build green, e2e 527 passed and 2 failed: the phone route walk "visitors to log" on `#/settings` (the lazy Settings; then 5 of 8 alone, so Settings went back into the main chunk) and `social.spec` "the network error" in WebKit. A pass on `087e535` was stopped at 303 e2e tests when the confirmation review's fixes landed (its typecheck, unit and build green; one failure, the same Social case, in Chromium). That Social case and the route walk are intermittent on 0.11.0 too, measured the same day beside other load: the Social case failed 10 of 20 runs alone on 0.11.0 and 5 of 20 on chunk 22; the walk 2 of 16 and 3 of 16 (BACKLOG B-234 p). Both passed in the final pass.
+
+### 23. What the friction pass left (ADR-0059) — built 2026-12-01 (Captain 1); 0.11.2 on `next`
+
+The owner, 2026-12-01 (in full in ADR-0059), after asking for chunk 22's leftovers: "Go ahead and spawn as many
+agents as you need … to get this all accomplished." His answers to O1 to O3 are ADR-0059 decision 2.
+
+- *How it ran.* Five Opus 5.5 builders at high effort, one lane each in its own worktree under
+  `/Volumes/Dev/Projects/AquariumGo-wt/` (`c23-guide`, `c23-build`, `c23-tank`, `c23-market`, `c23-misc`), each
+  running its own e2e spec against its own dev server (and a stub shop server for shared cases); Captain 1 (Fable
+  5.2) coordinating and merging them into `next` (`3b304c0` to `7bd1730`). The lane briefs, the builders' reports
+  (`report-<lane>.md`, each with its commands and their results), logs and screenshots are outside the repo, in
+  `/Volumes/Dev/Projects/AquariumGo-captain1/c23/`.
+- *What was built* (the CHANGELOG's 0.11.2 entry is the player's summary; BACKLOG B-234's status has each item).
+  - *Guide* (B-234 a, m, o; B-232 a): a waiting step's button is the tank card's own fix for the line it quotes
+    ("Feed", "Repair"…, else "Open the tank card"), a very hungry animal is named while friends still come, and the
+    guide's ×3 ends ("Back to normal speed.") while an animal is in trouble (`guideText.ts` `guideWait`, new
+    `guideFix.ts`). "A visitor!" counts a tip from an earlier step. Find anything calls off the put-away of a card, a
+    swipe on a reading counts as use, the guide's timers count only visible time (new `visibleTimer.ts`). The water
+    step counts only on the card's Water tab, the seahorse's button says "Open Target", and "Follow {name}" and "Meet
+    them" act on the animal they name.
+  - *Build* (B-234 b, c, n): on a phone a new tank's placement starts on a free spot with the camera on it; "Free
+    spot" takes the "Facility map" chip's place while placing or moving (in the placement bar it took two rows and
+    broke `move-tank.spec`'s phone case); the touch bar says two fingers move the room; a Buy & place from an offer
+    returns to the offer (new `fromOffer.ts`); Build › Tanks from an offer says the size the animals need and tags
+    each size "Big enough"; the ghost's and the decor editor's labels draw under the UI layer.
+  - *Tank* (B-234 f, g, i; IDEAS 6): the header names a problem once (`headLines.ts`); failed units are named at
+    the top of Equipment with "Jump to it ↓"; "Cared for by …" lands on the keeper's card, and a tank with no keeper
+    says so with "Assign one" or "Hire one" (`keeper.tsx`); a tank picker from a ⌄ beside the tank's name (its own
+    chunk, `TankPicker.tsx`, 3.95 kB; a search from eight tanks; full keyboard use). The name still opens the card.
+  - *Market* (O1, O2, O3; B-234 d, e, k, l second half, o): "What next?" puts eggs being eaten and hungry fry with
+    what won't wait; every shop card shows its verdict (`cardVerdict.ts`, cached; 39 ms cold for the biggest preset);
+    the phone pill says "Shared · {n}"; a member with a spending limit sees it, with "Ask for money"
+    (`spendLimit.ts`; `pool.ts` unchanged); Supplies' kind chips; the listing wizard from one animal's card opens on
+    its price; a counter-offer's Send opens clear of a sideways phone's tab bar; Claim all frees when its claims are
+    answered (a 60 s net).
+  - *Misc* (B-234 h, j, l first half, o): toasts one at a time over a phone's open sheet, the next held back, not
+    lost; Settings › Play & access › Keyboard on a computer (its own chunk, `KeysSection.tsx`, 2.52 kB; a test reads
+    the seven key handlers' sources so the list can't drift); the animal card sideways keeps only its name in the
+    header; the Livestock list's place applies only on the way back from its card; a failed tour fetch is retried at
+    the next start (a `?retry=n` import); two dev hooks for tests (`social.recheck`, `tourRunning`).
+- *Deviation from an answer.* O3 asked for "Shared · 2" with the ▾; with both, the speed buttons ran 10 px into the
+  money at 360 px, so the count took the ▾'s place (OWNER_QUESTIONS O5 asks the owner).
+- *Tests changed on purpose* (each said in its commit): `friction.spec` A-4 (the wizard from an animal's card now
+  opens on its price with the starter's warning; Back reaches "Which animal?", then the old path); `friction-guide.spec`
+  G-7 (the pill's text is now "Shared · 2", O3; its fit checks unchanged) and its reading case (the guide's step is
+  read in a capture `pointerdown` listener at the press, as `nav.spec` B7 does, B-234 p's note); `friction.spec`'s
+  two tour cases (they match the tour's file on a dev server and in a build and ask `__AQ.tourRunning()`, so they
+  run on a production preview; the "can't be fetched" half runs in its own browser context, because WebKit served
+  the hashed file from the first page's cache); `social.spec` "the network error" (the 800 ms wait is now an awaited
+  fresh ask, `social.recheck`). New: 14 unit files (`tests/sim/ui-c23-*`) and five e2e specs (`tests/e2e/c23-*`);
+  each fix's case was seen to fail without it where the reports say so.
+- *What changed underneath.* `src/data/quests.ts` only: "A visitor!"'s objective gains a non-relative
+  `tips_total ≥ 1` clause, so **the shared build hash changes and the release must deploy the shop server first**
+  (after `main` and Pages, before the Render static site; ADR-0059 decision 4), as 0.11.0 did. The seeded tests
+  that walk the guide pass unchanged. **No `src/sim` or `src/types` file changed**; no command kind, save field,
+  schema version, dependency or migration. Outside the lanes' own files: `shellStore.ts` (the `'tanks'` popover),
+  `debugHooks.ts` (two test hooks), `BuildPanel.tsx` (two exports), shared CSS (`hud.css`, `cards.css`,
+  `panels.css`).
+- *Every new or changed line of text* is in `docs/agent/design/CHUNK-23/WORDS.md`.
+- *Left open:* BACKLOG B-235 (the guide's five other B-232 (a) cases, "Assign one" landing on the button, moving a
+  tank not starting on a free spot, two toast overlaps seen sideways, and the rest); OWNER_QUESTIONS O4 (the words)
+  and O5 (the pill's ▾).
+- *The review.* REVIEW: <captain fills in>
+
+**Checks.** CHECKS: <captain fills in> (the lanes' own runs, in their reports, don't count: they ran in worktrees
+under heavy load, and each measured the main chunk against `next`'s 3,993.34 kB alone: guide +3.14, build +2.36,
+tank +4.09, misc +1.91, market +0.05 kB; only the merged build's figure counts against the 4,000 kB limit).
 
 ### Audit, 2026-11-11 (Cowork, a cloud sandbox) — merged on 2026-11-17 and released in 0.10.0 with chunk 20
 
