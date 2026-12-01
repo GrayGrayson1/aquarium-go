@@ -1,0 +1,34 @@
+/* chunk 23 (IDEAS 6) — the tank picker (TankPicker.tsx, its own chunk). OWNER: lane "tank". */
+
+/* under the tank bar (its positioned parent): a dropdown on a computer; above the toasts that share the column under
+   the bar (two classes, so shell.css's `.ag-popover { z-index: 50 }`, loaded later, doesn't win) */
+.ag-popover.ag-tankpick { z-index: calc(var(--z-toast) + 2); position: absolute; left: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 2 * var(--edge))); max-height: min(64vh, 560px); display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden; }
+/* phones: the bar's whole width, ending above the tab bar */
+@media (max-width: 720px), (max-height: 500px) and (orientation: landscape) {
+  .ag-popover.ag-tankpick { right: 0; width: auto; top: calc(100% + 6px); max-height: calc(100dvh - var(--safe-t) - var(--edge) - var(--topbar-h) - 58px - var(--dock-h) - var(--edge) - var(--safe-b) - 8px); }
+}
+:root[data-contrast='high'] .ag-popover.ag-tankpick { background: var(--c-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+.ag-tankpick__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ag-tankpick__title { margin: 0 0 0 4px; font-size: calc(10.5px * var(--text-scale)); text-transform: uppercase; letter-spacing: 0.12em; color: var(--c-ink-3); font-weight: 700; }
+.ag-tankpick__close { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: var(--c-ink-2); cursor: pointer; }
+.ag-tankpick__close:hover { background: var(--c-fill-2); color: var(--c-ink); }
+.ag-tankpick__close:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
+
+.ag-tankpick__search { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 40px; border-radius: 12px; border: 1px solid var(--c-line); background: var(--c-fill); color: var(--c-ink-3); }
+.ag-tankpick__search:focus-within { border-color: var(--c-aqua); }
+.ag-tankpick__search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--c-ink); font: inherit; font-size: 16px; /* (16 px: iOS doesn't zoom the page on focus) */ }
+
+.ag-tankpick__list { list-style: none; margin: 0; padding: 0 2px 2px; display: grid; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.ag-tankpick__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 16px; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px 6px 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--c-ink); font: inherit; text-align: left; cursor: pointer; }
+.ag-tankpick__row:hover { background: var(--c-fill-2); }
+.ag-tankpick__row:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: -1px; }
+.ag-tankpick__row.is-here { background: var(--c-fill); border-color: var(--c-line-strong); }
+.ag-tankpick__name { font-family: var(--font-display); font-size: calc(15px * var(--text-scale)); font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-tankpick__status { display: inline-flex; align-items: center; gap: 4px; font-size: calc(11.5px * var(--text-scale)); font-weight: 620; white-space: nowrap; }
+.ag-tankpick__status.is-good { color: var(--c-good); }
+.ag-tankpick__status.is-watch { color: var(--c-watch); }
+.ag-tankpick__status.is-danger { color: var(--c-danger); }
+.ag-tankpick__gal { font-size: calc(11.5px * var(--text-scale)); color: var(--c-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-tankpick__here { color: var(--c-aqua); }
+.ag-tankpick__none { margin: 4px; font-size: calc(13px * var(--text-scale)); color: var(--c-ink-2); }

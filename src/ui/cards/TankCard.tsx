@@ -95,6 +95,8 @@ import { FixButton } from './FixButton'; // chunk 19 (QOL-002)
 import { glow } from '../common/glow'; // chunk 22 (F-01)
 import { animalStatus, withWaterHarm } from '@/sim/tankStatus'; // Audit 2026-11-17 (D16)
 import { TANK_STATUS_WORD } from '../common/tankStatus'; // Audit 2026-11-17 (J10)
+import { distinctLines, linkKey } from './headLines'; // chunk 23 (B-234 f)
+import { NoKeeperLine } from './keeper'; // chunk 23 (B-234 i)
 
 /** A switch flips what the game holds now, not this card's throttled copy (a quick second click turns it back, as before). */
 const liveSignage = (tankId: string): boolean => !!useGame.getState().game?.tanks[tankId]?.signage;
@@ -520,12 +522,42 @@ function LightingBlock({ tank, readOnly }: { tank: Tank; readOnly: boolean }) {
   );
 }
 
+/**
+ * chunk 23 (B-234 g, finding B-20) — the approved screen has Automation first, so a failed unit's row sat under three
+ * "Buy" rows when the tab was opened directly. A line at the top names each failed unit, and its link scrolls to that
+ * row (its Repair, or its switch when a heater is stuck on) and makes it glow, as "Jump to care" does.
+ */
+function FailedGearLines({ tank }: { tank: Tank }) {
+  const failed = (tank.equipment ?? []).filter((e) => e.failed);
+  if (!failed.length) return null;
+  return (
+    <ul className="ag-issues ag-gearfail" data-testid="tank-gear-failed">
+      {failed.map((e) => {
+        const def = getEquipmentDef(e.defId);
+        const name = def?.name ?? EQUIPMENT_KIND_LABEL[(def?.kind ?? e.defId.split('_')[0]) as EquipmentKind] ?? titleCase(e.defId);
+        return (
+          <li key={e.id} className="ag-reason ag-reason--danger ag-gearfail__row">
+            <span className="ag-reason__icon" aria-hidden>
+              <OctagonAlert size={14} />
+            </span>
+            <span className="ag-reason__text ag-grow">{e.failMode === 'stuck_on' && e.on ? `The ${name} is stuck on.` : `The ${name} has failed.`}</span>
+            <button type="button" className="ag-fixlink" data-testid={`tank-gear-failed-jump-${e.id}`} onClick={() => { sfx('click'); glow(`[data-testid="tank-card"] [data-fix="equip-${e.id}"]`); }}>
+              Jump to it <ArrowDown size={12} aria-hidden />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function GearTab({ game, tank }: { game: GameState; tank: Tank }) {
   const readOnly = false; // dev showcase worlds (?showcase=) are fully interactive in the game screen; they are simply never saved
   // lane:fit — running gear that can't help these animals (an autofeeder in a seahorse tank, a pump too strong for them)
   const fits = useMemo(() => new Map(safe('tankGearIssues', () => tankGearIssues(game, tank.id), []).map((i) => [i.equipmentId, i.verdict])), [game, tank]);
   return (
     <>
+      <FailedGearLines tank={tank} />
       <div data-fix="automation">
         <AutomationSection g={game} tank={tank} fits={fits} />
       </div>
@@ -740,14 +772,16 @@ export function TankCard() {
   // broken gear, gear that can't help these animals)
   const attn = tank && game ? safe('tankAttention', () => tankAttention(game, tank.id), null) : null;
   // chunk 19 (ADR-0055 decision 2, QOL-002) — each line the card names, with the way to its fix
-  const rows = (attn?.items ?? []).slice(0, 4);
-  const needsReport = rows.some((i) => i.source === 'water' || i.source === 'animals');
+  const items = attn?.items ?? [];
+  const needsReport = items.some((i) => i.source === 'water' || i.source === 'animals');
   const report = tank && game && needsReport ? safe('getWaterReport', () => getWaterReport(game, tank.id), null) : null;
+  // chunk 23 (B-234 f, B-19): each problem once (a stuck heater was three lines: the animals, the water, the gear)
+  const distinct = distinctLines(items, (it) => (tank && game ? safe('fixForAttention', () => fixForAttention(game, tank, it, report), null) : null));
+  const rows = distinct.slice(0, 4);
   // one link per fix: two lines that the same water change answers show it once, on the first
   const seen = new Set<string>();
-  const links = rows.map((it) => {
-    const l = tank && game ? safe('fixForAttention', () => fixForAttention(game, tank, it, report), null) : null;
-    const key = l ? JSON.stringify(l.to) : '';
+  const links = rows.map(({ link: l }) => {
+    const key = linkKey(l);
     if (!l || seen.has(key)) return null;
     seen.add(key);
     return l;
@@ -783,19 +817,20 @@ export function TankCard() {
         <ul className="ag-thead__issues" data-testid="tank-status-reason">
           {rows.map((it, k) => (
             <li key={`${k}:${it.text}`} className={clsx('ag-thead__reason', 'ag-thead__issue', `is-${it.level}`)} data-testid="tank-issue">
-              <span className="ag-thead__issuetext">{convertTempText(it.short ?? it.text, useSettings.getState().tempUnit)}</span>
+              <span className="ag-thead__issuetext">{convertTempText(it.text, useSettings.getState().tempUnit)}</span>
               <FixButton link={links[k]} testId={`tank-fix-${k}`} />
             </li>
           ))}
           {/* Audit 2026-11-17 C19 (B-231 c) — the header shows four; say the rest are in the tabs */}
-          {(attn?.items.length ?? 0) > rows.length && (
+          {distinct.length > rows.length && (
             <li className="ag-thead__reason ag-small ag-muted" data-testid="tank-more-issues">
-              {(attn?.items.length ?? 0) - rows.length} more in the tabs below.
+              {distinct.length - rows.length} more in the tabs below.
             </li>
           )}
         </ul>
       )}
       {game && <TankKeeperLine game={game} tank={tank} /> /* lane:staff */}
+      {game && <NoKeeperLine game={game} tank={tank} /> /* chunk 23 (B-234 i): no keeper, and where to get one */}
       {/* lane:ui-shell (chunk 6, B-196) — rearrange the room: the placement ghost, on this tank */}
       {game && !game.isShowcase && (
         <Button size="sm" variant="ghost" className="ag-thead__move" data-testid="tank-move" onClick={() => startTankMove(tank.id)}>

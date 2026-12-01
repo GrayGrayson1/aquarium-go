@@ -149,6 +149,10 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-switcher__arrow:hover:not(:disabled) { background: var(--c-fill-2); color: var(--c-ink); }
 .ag-switcher__arrow:disabled { opacity: 0.3; cursor: default; }
 .ag-switcher__arrow:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
+.ag-switcher__pick { display: grid; place-items: center; flex: none; width: 28px; height: 40px; padding: 0; border-radius: 10px; border: 0; background: transparent; color: var(--c-ink-2); cursor: pointer; transition: background .2s, color .2s; } /* chunk 23 (IDEAS 6): the tank picker */
+.ag-switcher__pick:hover, .ag-switcher__pick.is-on { background: var(--c-fill-2); color: var(--c-ink); }
+.ag-switcher__pick:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
+.ag-switcher__label:has(> .ag-switcher__pick) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 4px; } /* (a computer: beside the name and status, the bar's height) */
 .ag-switcher__label { display: grid; gap: 1px; padding: 0 6px; min-width: 150px; max-width: 240px; }
 .ag-switcher__name { font-family: var(--font-display); font-size: calc(15.5px * var(--text-scale)); font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variation-settings: 'opsz' 30, 'SOFT' 60; }
 /* chunk 22 (F-02): the name and status are one button that opens the tank card (it looks as the label always did) */
@@ -602,6 +606,12 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
   .ag-tankbar .ag-hudbtn { padding: 0 9px; }
   .ag-switcher { padding: 0 2px; }
   .ag-switcher__label { padding: 0 3px; }
+  /* chunk 23 (IDEAS 6): the tank picker's button sits in the name's row, at its right end, so the status line under
+     it keeps the whole width (a 360 px phone at 130 % text has none to spare for a button beside it); its target runs
+     up to the bar's top edge (30 × 26) and the name ends before it */
+  .ag-switcher__label:has(> .ag-switcher__pick) { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .ag-switcher__label > .ag-switcher__pick { position: absolute; z-index: 1; top: -6px; right: -2px; width: 30px; height: 26px; border-radius: 8px; }
+  .ag-switcher__label:has(> .ag-switcher__pick) .ag-switcher__name { padding-right: 26px; }
 }
 .ag-alert-split { display: flex; align-items: stretch; gap: 6px; }
 .ag-alert-split > .ag-alert-row { flex: 1; min-width: 0; }

@@ -4,9 +4,9 @@
  * it goes when the problem is fixed), and the arrow that reaches the most urgent OTHER tank soonest carries that
  * tank's dot. Rules: ../common/notify.ts.
  */
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, LayoutGrid, Maximize2, ClipboardList, CircleCheck, TriangleAlert, OctagonAlert } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Maximize2, ClipboardList, CircleCheck, TriangleAlert, OctagonAlert } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGame, useGameSelector } from '@/state/game';
 import { useUI } from '@/state/ui';
@@ -24,6 +24,13 @@ import { useSettings } from '@/state/settings'; // Audit 2026-11-17 (J1)
 import { convertTempText } from '../common/format'; // Audit 2026-11-17 (J1)
 import { openPanel } from './Dock'; // Audit 2026-11-17 (G28 review)
 import { WhatNextButton } from '../next/WhatNext'; // chunk 21 (C)
+import { ErrorBoundary } from '../common/ErrorBoundary'; // chunk 23 (IDEAS 6)
+
+/** Go to this tank (the arrows, the [ and ] keys and the tank picker). */
+export function focusTank(id: string) {
+  const ui = useUI.getState();
+  ui.set({ focusedTankId: id, selectedCreatureId: null, followCreatureId: null, cameraMode: ui.cameraMode === 'follow' ? 'front' : ui.cameraMode });
+}
 
 export function cycleTank(dir: 1 | -1) {
   const g = useGame.getState().game;
@@ -32,7 +39,69 @@ export function cycleTank(dir: 1 | -1) {
   const i = Math.max(0, g.tankOrder.indexOf(ui.focusedTankId ?? ''));
   const n = (i + dir + g.tankOrder.length) % g.tankOrder.length;
   sfx('click');
-  ui.set({ focusedTankId: g.tankOrder[n], selectedCreatureId: null, followCreatureId: null, cameraMode: ui.cameraMode === 'follow' ? 'front' : ui.cameraMode });
+  focusTank(g.tankOrder[n]);
+}
+
+/**
+ * chunk 23 (IDEAS 6, finding B-6) — the tank picker: every tank in a short list (./TankPicker.tsx, its own chunk: the
+ * main chunk has almost no room). Fetched on the button's hover or focus, on a press, or a few seconds after the bar
+ * is up with two tanks or more.
+ */
+const loadPicker = () => import('./TankPicker');
+const TankPicker = lazy(() => loadPicker().then((m) => ({ default: m.TankPicker })));
+const prefetchPicker = () => void loadPicker().catch(() => undefined);
+export function toggleTankPicker() {
+  const shell = useShell.getState();
+  sfx(shell.popover === 'tanks' ? 'close' : 'open');
+  shell.togglePopover('tanks');
+}
+
+/** The picker's button, beside the tank's name. */
+function TankPickButton({ n }: { n: number }) {
+  const open = useShell((s) => s.popover === 'tanks');
+  useEffect(() => {
+    const t = window.setTimeout(prefetchPicker, 6000);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <button
+      type="button"
+      className={clsx('ag-popanchor ag-switcher__pick', open && 'is-on')}
+      data-testid="tank-pick"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={`All tanks (${n})`}
+      title="All tanks"
+      onClick={toggleTankPicker}
+      onPointerEnter={prefetchPicker}
+      onFocus={prefetchPicker}
+    >
+      <ChevronDown size={15} aria-hidden />
+    </button>
+  );
+}
+
+/**
+ * The picker, under the bar (beside the switcher, not in it: its blur would hold the dropdown's own). The focus goes
+ * back to the button when it closes from inside (a pick, Escape, its close button); a press elsewhere keeps its own.
+ */
+function TankPickPop() {
+  const open = useShell((s) => s.popover === 'tanks');
+  const was = useRef(open);
+  useEffect(() => {
+    const closed = was.current && !open;
+    was.current = open;
+    if (!closed) return;
+    const a = document.activeElement;
+    if (!a || a === document.body || a.closest('.ag-tankpick')) document.querySelector<HTMLElement>('[data-testid="tank-pick"]')?.focus({ preventScroll: true });
+  }, [open]);
+  return open ? (
+    <ErrorBoundary name="tank-picker" resetKey={open} fallback={null}>
+      <Suspense fallback={null}>
+        <TankPicker />
+      </Suspense>
+    </ErrorBoundary>
+  ) : null;
 }
 
 export function toggleView() {
@@ -192,12 +261,16 @@ export function TankBar() {
             // chunk 22 (F-02): the name and its status are the natural thing to tap ("Danger" looked like a button and
             // did nothing; its reason is a tooltip a touch screen never shows). They open the tank card, as its button
             // and the T key do.
-            <button type="button" className="ag-switcher__open" data-testid="tank-open-card" aria-expanded={tankCardOpen} onClick={toggleTankCard}>
-              <span className="ag-switcher__name" title={name}>
-                {name}
-              </span>
-              {statusLine}
-            </button>
+            <>
+              <button type="button" className="ag-switcher__open" data-testid="tank-open-card" aria-expanded={tankCardOpen} onClick={toggleTankCard}>
+                <span className="ag-switcher__name" title={name}>
+                  {name}
+                </span>
+                {statusLine}
+              </button>
+              {/* chunk 23 (IDEAS 6): every tank in a list (beside the name; on a phone in the name's row, hud.css) */}
+              {n > 1 && <TankPickButton n={n} />}
+            </>
           ) : (
             <>
               <span className="ag-switcher__name">
@@ -220,6 +293,7 @@ export function TankBar() {
           {arrowCue(1) && <AttnDot level={arrowCue(1)!.level} className="ag-switcher__attn" testId="tank-next-attn" />}
         </button>
       </div>
+      {n > 1 && <TankPickPop />}
       <button
         type="button"
         className={clsx('ag-hudpill ag-hudbtn ag-has-attn', tankCardOpen && 'is-on')}
