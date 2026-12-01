@@ -664,9 +664,10 @@ export function ToolHint() {
   // touch previews on the first tap and buys on the second (PlacementGhost resolveFloorTap); a mouse click places
   else if (tool === 'tank_place') {
     const moving = !!movingTankId; // PlacementGhost: tank_place + ui.movingTankId (chunk 6, B-196)
+    // chunk 23 (B-234 b) — a phone never said the room moves while placing (the room's own line sat under this bar)
     text = fine
       ? <>Click a free spot on the floor to {moving ? 'move the tank there' : 'place your new tank'} · R rotates</>
-      : <>Tap a spot to preview {moving ? 'the tank there' : 'your new tank'}, then tap it again (or {moving ? 'Move here' : 'Place here'}) to {moving ? 'move it' : 'buy it'}</>;
+      : <>Tap a spot, then {moving ? 'Move here' : 'Place here'} · two fingers move the room</>;
   }
   return (
     <AnimatePresence>
