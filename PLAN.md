@@ -84,6 +84,9 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
    release is GitHub Pages and the Render static site only; the shop server needs no deploy. **Next:** his
    reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
    questions); BACKLOG B-234 (what the pass left, the guide's waiting steps first).
+10. **Chunk 23, what the friction pass left, is being built** (2026-12-01, ADR-0059; the brief below): BACKLOG
+    B-234 (a) to (o), IDEAS 6 and the owner's answers to OWNER_QUESTIONS O1 to O3, by five Opus 5.5 builders in
+    worktrees (`AquariumGo-wt/c23-*`), Captain 1 coordinating. Briefs: `/Volumes/Dev/Projects/AquariumGo-captain1/c23/`.
 
 ## Status
 
@@ -113,6 +116,7 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 | 20 | The audit of 2026-11-17: a friendlier game with no dead ends (ADR-0056) | Done 2026-11-17 (released in 0.10.0; Chase, at the owner's request). 257 findings in ten areas fixed; the owner's ten answers built (AUD-001 to AUD-010). Its full run on `658f720`: typecheck, unit 4,761, build, e2e 414 of 415 (the one failure B-204's route walk in WebKit, 10 of 10 alone); `cf0f5cb` before it 415 of 415. Nine area reviews (6 blockers, fixed), three confirmation reviews (2 more, fixed) and a final review (no blockers; its four notes fixed) |
 | 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Done 2026-11-24, released as 0.11.0 (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
 | 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25, released as 0.11.1 on 2026-12-01 (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
+| 23 | What the friction pass left: B-234, IDEAS 6, the owner's answers O1 to O3 (ADR-0059) | Being built since 2026-12-01 (Captain 1 coordinating; five Opus 5.5 builders) |
 
 **Last full test runs:** chunk 22's final code `f859bcb`, the owner's Mac, 2026-11-25, from the internal-disk clone under
 `caffeinate -i -s`: typecheck passed; unit 318 files, 4,859 tests passed; build passed; e2e 544 passed, 1 skipped, none
