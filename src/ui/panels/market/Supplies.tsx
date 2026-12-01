@@ -6,7 +6,7 @@ import { lowerName } from '@/data/speciesWords'; // Audit 2026-11-17 (J15): prop
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Utensils, Wrench, Mountain, Lock, Check, Package, Wallet } from 'lucide-react';
-import type { GameState, FoodDef, EquipmentDef } from '@/types';
+import type { GameState, FoodDef, EquipmentDef, EquipmentKind } from '@/types';
 import { Button, Money, formatMoney } from '@/ui/kit';
 import { useUI } from '@/state/ui';
 import { FOODS, eatsFood, madeForSpecies } from '@/data/catalog/foods';
@@ -27,6 +27,7 @@ import { LockedButton } from '../common/UnlockHelp'; // chunk 19 (QOL-006)
 import { SearchField } from '../common/SearchField'; // chunk 19 (QOL-003)
 import { matches, queryWords } from '../common/match'; // chunk 19 (QOL-003)
 import { cantAffordTitle, cheapestFoodPrice, suppliesMoneyNote, CASH_LINK } from '@/ui/common/moneyShort'; // audit 2026-11-17 (F1)
+import { EQUIP_CHIP, EquipIcon } from '../build/BuildPanel'; // chunk 23 (B-234 e): Build's kind chips, the same words
 
 /** How many foods show before "Show all" — foods you own (or have owned) and foods made for your animals always show. */
 const FOOD_PREVIEW = 8;
@@ -105,8 +106,8 @@ export function SuppliesTab({ g, focusFood }: { g: GameState; /** Deep link (`fo
     return EQUIPMENT.filter((e) => e.environments.includes(tank.environment) && matches(q, e.name, titleCase(e.kind), e.description)).map((e) => ({ e, fits: gal >= e.gallonsRange.min * 0.6 && gal <= e.gallonsRange.max * 1.4, installed: tank.equipment.some((x) => x.defId === e.id) }));
   }, [tank, q]);
 
-  const byKind = useMemo(() => {
-    const m = new Map<string, typeof equipment>();
+  const byKindAll = useMemo(() => {
+    const m = new Map<EquipmentKind, typeof equipment>();
     for (const row of equipment) {
       const k = row.e.kind;
       if (!m.has(k)) m.set(k, []);
@@ -114,6 +115,11 @@ export function SuppliesTab({ g, focusFood }: { g: GameState; /** Deep link (`fo
     }
     return [...m.entries()];
   }, [equipment]);
+  // chunk 23 (B-234 e, finding C-15) — kind chips, as Build › Equipment has: one kind at a time instead of every unit.
+  // A kind this tank's list doesn't have (another tank, a search) shows everything.
+  const [kindPick, setKind] = useState<EquipmentKind | 'all'>('all');
+  const kind = kindPick !== 'all' && byKindAll.some(([k]) => k === kindPick) ? kindPick : 'all';
+  const byKind = kind === 'all' ? byKindAll : byKindAll.filter(([k]) => k === kind);
 
   // audit 2026-11-17 (F1) — greyed "Buy" buttons say why, and how to raise the money (in debt, short of the cheapest
   // food on sale, or animals with no food and not enough for a pack)
@@ -229,6 +235,18 @@ export function SuppliesTab({ g, focusFood }: { g: GameState; /** Deep link (`fo
               </button>
               .
             </p>
+            {byKindAll.length > 1 && (
+              <div className="pn-chips pn-chips--scroll" role="group" aria-label="Equipment kind" data-testid="supplies-equip-kinds">
+                <Chip onClick={() => setKind('all')} pressed={kind === 'all'} testId="supplies-equip-kind-all">
+                  Everything
+                </Chip>
+                {byKindAll.map(([k]) => (
+                  <Chip key={k} onClick={() => setKind(k)} pressed={kind === k} icon={<EquipIcon kind={k} />} testId={`supplies-equip-kind-${k}`}>
+                    {EQUIP_CHIP[k] ?? titleCase(k)}
+                  </Chip>
+                ))}
+              </div>
+            )}
             {byKind.map(([kind, rows]) => (
               <div key={kind} className="pn-col pn-gap-2">
                 <div className="pn-tiny pn-muted" style={{ textTransform: 'uppercase', letterSpacing: '0.08em' }}>
