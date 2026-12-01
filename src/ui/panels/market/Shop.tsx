@@ -37,6 +37,9 @@ import { OfferDiet } from './OfferDiet'; // Audit 2026-11-17 (D5)
 import { SLIGHTLY_SMALL_TANK } from '@/sim/life/growth'; // Audit 2026-11-17 (D4)
 import { capitalPlural } from './offerWords'; // Audit 2026-11-17 (D21)
 import { cardVerdicts, type CardVerdict } from './cardVerdict'; // chunk 23 (O2)
+import { useMemberSpend } from './spendLimit'; // chunk 23 (B-234 d)
+import { openSharedMoney } from '@/ui/shared/SharedMenu'; // chunk 23 (B-234 d)
+import { SHARED_WORDS } from '@/ui/shared/words'; // chunk 23 (B-234 d)
 import { VerdictBadge } from '@/ui/common/CompatView'; // chunk 23 (O2)
 import { VERDICT_LABEL as SHORT_VERDICT } from '@/ui/common/format'; // chunk 23 (O2): the short labels
 import { Chip, Card, EmptyState, Callout, SectionHead, Checkbox } from '../common/parts';
@@ -61,6 +64,8 @@ export function ShopTab({ g, offerId, setOfferId }: { g: GameState; offerId: str
   // chunk 19 (ADR-0055 decision 3, QOL-003) — the search and the sort (this session's)
   const q = useShopSearch((s) => s.q);
   const sort = useShopSearch((s) => s.sort);
+  // chunk 23 (B-234 d, C-5) — what this player can spend (a shared shop's member with a limit; else the balance)
+  const limit = useMemberSpend(g);
   const tanks = orderedTanks(g);
   const offer = offerId ? g.market.stock.find((o) => o.id === offerId) : undefined;
   // lane:notify (0.5 §5.2) — an open Shop has shown the player its stock: the Market's rare-stock dot goes out
@@ -173,7 +178,7 @@ export function ShopTab({ g, offerId, setOfferId }: { g: GameState; offerId: str
         <div className="pn-grid pn-grid--2 pn-grid--auto-wide ag-offergrid">
           {/* lane:genetics — a Prismatic offer leads the shelf (stable: shop order is otherwise untouched); chunk 19: or the chosen sort */}
           {stock.map((o) => (
-            <OfferCard key={o.id} g={g} offer={o} index={g.market.stock.indexOf(o)} onOpen={() => setOfferId(o.id)} tanks={tanks} verdict={verdicts.get(o.id) ?? null} />
+            <OfferCard key={o.id} g={g} offer={o} index={g.market.stock.indexOf(o)} onOpen={() => setOfferId(o.id)} tanks={tanks} verdict={verdicts.get(o.id) ?? null} spend={limit ?? g.finance.money} />
           ))}
         </div>
       )}
@@ -278,14 +283,14 @@ function NewGeneChips({ sp, c }: { sp: SpeciesDefinition; c: Creature }) {
   );
 }
 
-function OfferCard({ g, offer, index, onOpen, tanks, verdict }: { g: GameState; offer: ShopOffer; index: number; onOpen: () => void; tanks: Tank[]; verdict: CardVerdict | null }) {
+function OfferCard({ g, offer, index, onOpen, tanks, verdict, spend }: { g: GameState; offer: ShopOffer; index: number; onOpen: () => void; tanks: Tank[]; verdict: CardVerdict | null; spend: number }) {
   const sp = speciesOf(offer.speciesId);
   const lead = offer.creatures[0];
   const fits = tanks.some((t) => !!sp && fitsEnvironment(sp, t.environment)); // lane:brackish
   const expSoon = offer.expiresHour - g.clock.hour < 6;
-  const affordable = g.finance.money >= offer.price;
+  const affordable = spend >= offer.price; // chunk 23 (C-5): what this player can spend
   // audit 2026-11-17 (F20) — a group (not a Prismatic lot) whose whole price is too much may still sell a smaller pick
-  const pickFewer = !affordable && offer.kind === 'group' && offer.creatures.length > 1 && !isLotOffer(offer) && g.finance.money >= offerPickPrice(offer, 1).price;
+  const pickFewer = !affordable && offer.kind === 'group' && offer.creatures.length > 1 && !isLotOffer(offer) && spend >= offerPickPrice(offer, 1).price;
   const short = pickFewer ? `Can’t afford all ${offer.creatures.length}: pick fewer` : 'Can’t afford yet';
   const locked = sp ? !speciesUnlocked(g, sp) : false;
   // lane:genetics — a Prismatic in the offer (any member of a group) is the face of the card
@@ -396,6 +401,7 @@ function FromNotificationBanner() {
 
 function OfferDetail({ g, offer, onBack }: { g: GameState; offer: ShopOffer; onBack: () => void }) {
   const link = useOfferLink(offer.id); // lane:ui-shell (chunk 1, §6.6)
+  const limit = useMemberSpend(g); // chunk 23 (B-234 d, C-5): a shared shop's member with a limit
   const phone = useIsPhone();
   const sp = speciesOf(offer.speciesId);
   const tanks = orderedTanks(g);
@@ -470,7 +476,7 @@ function OfferDetail({ g, offer, onBack }: { g: GameState; offer: ShopOffer; onB
   const cycle = tank ? cycleOf(tank) : 1;
   const risky = (!!report && VERDICT_RANK[report.verdict] >= VERDICT_RANK.high_risk) || (gate.ok && cycle < UNCYCLED);
   const locked = !speciesUnlocked(g, sp);
-  const afford = g.finance.money >= price;
+  const afford = (limit ?? g.finance.money) >= price; // chunk 23 (B-234 d, C-5)
   const tooSmall = tank ? gallonsOf(tank) < sp.recommendedMinTankGallons * SLIGHTLY_SMALL_TANK : false; // Audit 2026-11-17 (D4): a little small is the preview's note
   const noSuitable = suitable.length === 0;
   const state = buyState({ locked, picked: chosen.length, noSuitableTank: noSuitable, environment: sp.environment, affordable: afford, gateOk: !!tank && gate.ok, risky, acknowledged: ack, price });
@@ -741,9 +747,22 @@ function OfferDetail({ g, offer, onBack }: { g: GameState; offer: ShopOffer; onB
             <span className={clsx('pn-tiny', afford ? 'pn-muted' : 'pn-tone-danger')}>
               {offer.kind === 'group' ? `${groupPriceNote(chosen.length, offer.creatures.length, unitPrice, price)} · ` : ''}
               {/* audit 2026-11-17 (F11) — never "You need $0 more": what's left rounds down, a shortfall up */}
-              {afford ? `${wholeMoney(g.finance.money - price)} left after` : `You need ${formatMoney(Math.ceil(price - g.finance.money - 1e-6))} more`}
+              {limit !== null
+                ? // chunk 23 (B-234 d, C-5) — a shared shop's member with a limit: what they can spend, not the pool
+                  afford
+                  ? `${wholeMoney(limit - price)} left to spend after`
+                  : `You can spend ${wholeMoney(limit)}`
+                : afford
+                  ? `${wholeMoney(g.finance.money - price)} left after`
+                  : `You need ${formatMoney(Math.ceil(price - g.finance.money - 1e-6))} more`}
             </span>
-            {!afford && !locked && (
+            {!afford && !locked && limit !== null && price <= g.finance.money && (
+              // chunk 23 (B-234 d) — the pool has it, this member may not spend it: ask (the Shop money sheet)
+              <button type="button" className="pn-link pn-tiny" data-testid="offer-ask-money" onClick={openSharedMoney}>
+                {SHARED_WORDS.askForMoney}
+              </button>
+            )}
+            {!afford && !locked && !(limit !== null && price <= g.finance.money) && (
               // audit 2026-11-17 (F2) — short of the price: where the ways to raise cash are
               <button type="button" className="pn-link pn-tiny" data-testid="offer-raise-cash" onClick={() => useUI.getState().set({ ...CASH_LINK })}>
                 Ways to raise cash

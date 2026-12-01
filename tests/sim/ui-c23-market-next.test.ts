@@ -62,7 +62,6 @@ describe('chunk 23 O1: young dying now are something that won’t wait', () => {
     });
     const cl = Object.values(g.clutches)[0];
     cl.fed = 0.1;
-    g.tanks[cl.tankId].feedLog = [];
     const st = clutchStatus(g, cl.id)!;
     expect(st.warnings[0]).toMatch(/^Hungry/);
     const a = nextBestActions(g).find((x) => x.key.endsWith(`young:${cl.id}`));
