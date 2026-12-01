@@ -57,7 +57,7 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
    spotlight and tour. **Done and released as 0.9.2** (2026-11-02; the owner approved the words and asked for the
    release: "Yeah go ahead and make sure this is on GitHub, everything's updated, and it's on Render"; "Releases").
    **Next:** B-231's small notes; B-228 to B-230.
-4. **Released:** 0.10.0 (chunk 20, the audit of 2026-11-17) on 2026-11-17; 0.9.2 (chunk 19, quality of life) on 2026-11-02; 0.9.1 (chunk 18, the owner's deletes) on 2026-11-01; 0.9.0 (chunk 17, big-tank species) on 2026-10-30; 0.8.0 (chunk 16, 31 new species) on 2026-10-25; 0.7.0 (chunk 14, the money pool) on 2026-10-22; 0.6.0 (chunks 10 to 13, shared shops) on 2026-10-21; 0.5.6 (chunk 9) on 2026-10-20; 0.5.5 (chunks 7 and 8) on 2026-10-19; 0.5.4 (ADR-0036's and ADR-0037's changes) on 2026-10-18; 0.5.3 (chunk 6's end) and 0.5.2 (chunks 4
+4. **Released:** 0.11.0 (chunk 21, the Collection, reveals and "What next?") on 2026-11-24; 0.10.0 (chunk 20, the audit of 2026-11-17) on 2026-11-17; 0.9.2 (chunk 19, quality of life) on 2026-11-02; 0.9.1 (chunk 18, the owner's deletes) on 2026-11-01; 0.9.0 (chunk 17, big-tank species) on 2026-10-30; 0.8.0 (chunk 16, 31 new species) on 2026-10-25; 0.7.0 (chunk 14, the money pool) on 2026-10-22; 0.6.0 (chunks 10 to 13, shared shops) on 2026-10-21; 0.5.6 (chunk 9) on 2026-10-20; 0.5.5 (chunks 7 and 8) on 2026-10-19; 0.5.4 (ADR-0036's and ADR-0037's changes) on 2026-10-18; 0.5.3 (chunk 6's end) and 0.5.2 (chunks 4
    and 5 and chunk 6 so far) on 2026-10-15; 0.5.1 (chunks 2 and 3) on 2026-10-11 and 0.5.0 on 2026-10-06 (see
    "Releases").
 5. Every owner question is answered (ADR-0024 to ADR-0056) except, in `docs/agent/OWNER_QUESTIONS.md`: F1, the
@@ -75,11 +75,15 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
    again. **Next:** a problem the owner reports; a line of `docs/agent/design/CHUNK-20/WORDS.md` he wants changed
    (every new or changed line is there); his answers to group M; BACKLOG B-232 (what the round left open).
    `docs/agent/SESSION_HANDOFF.md` has the order of work.
-8. **Chunk 21 is built on `next` as 0.11.0 and waits for the owner's go-ahead to release** (ADR-0057): the
-   Collection, rare-hatch reveals and "What next?". **Next:** his go-ahead for `main` (the shared build changed, so
-   Pages and the shop server go together, then the Render site and the shared smoke); his reading of
-   `docs/agent/design/CHUNK-21/WORDS.md` and of OWNER_QUESTIONS group N (sixteen defaults); `docs/agent/IDEAS.md`
-   has the ideas kept for later.
+8. **Chunk 21 is released as 0.11.0** (2026-11-24, ADR-0057; "Releases"): the Collection, rare-hatch reveals and
+   "What next?". Open from it: the owner's reading of `docs/agent/design/CHUNK-21/WORDS.md`, OWNER_QUESTIONS group N
+   and BACKLOG B-233; `docs/agent/IDEAS.md` has the ideas kept for later.
+9. **Chunk 22, the friction pass, is built on `next` as 0.11.1 and waits for the owner's go-ahead to release**
+   (2026-11-25, ADR-0058; the brief below): 35 small fixes found by playing the game, with no change to what
+   anything does. `src/sim`, `src/data` and `src/types` are untouched, so the shared build hash is unchanged: the
+   release is GitHub Pages and the Render static site only; the shop server needs no deploy. **Next:** his
+   go-ahead for `main`; his reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
+   questions); BACKLOG B-234 (what the pass left, the guide's waiting steps first).
 
 ## Status
 
@@ -107,9 +111,13 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 | 19 | Quality of life: panels stay open, fix links, search, the decorating camera, locks explained, the shared shop's dropdown, the new guide (ADR-0055) | Done 2026-11-02 (released in 0.9.2). On `0cfb443`: typecheck, unit 4,214, build, e2e 381 of 381; the fresh review's ten blockers and the re-check's two fixed, its last re-check clean |
 | Audit | A full audit, with what it found fixed (the owner, 2026-11-11): B-210, B-165, B-181, B-183, B-125, parts of B-121, the shop server's meters, the Pages workflow, unused imports | Done 2026-11-11 in a cloud sandbox (typecheck, unit 4,269 on a stand-in toolchain; the fresh review's two blockers fixed); on the Mac on 2026-11-17 its branch passed typecheck, unit 281 files and 4,269 tests, and the build, and `next` was fast-forwarded to it. Released in 0.10.0 with chunk 20 |
 | 20 | The audit of 2026-11-17: a friendlier game with no dead ends (ADR-0056) | Done 2026-11-17 (released in 0.10.0; Chase, at the owner's request). 257 findings in ten areas fixed; the owner's ten answers built (AUD-001 to AUD-010). Its full run on `658f720`: typecheck, unit 4,761, build, e2e 414 of 415 (the one failure B-204's route walk in WebKit, 10 of 10 alone); `cf0f5cb` before it 415 of 415. Nine area reviews (6 blockers, fixed), three confirmation reviews (2 more, fixed) and a final review (no blockers; its four notes fixed) |
-| 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Built 2026-11-24 on `next` as 0.11.0, not released (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
+| 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Done 2026-11-24, released as 0.11.0 (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
+| 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25 on `next` as 0.11.1, waiting for the owner's go-ahead to release (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
 
-**Last full test runs:** chunk 20's final code `658f720`, the owner's Mac, 2026-11-17, from the internal-disk clone under
+**Last full test runs:** chunk 22's final code `f859bcb`, the owner's Mac, 2026-11-25, from the internal-disk clone under
+`caffeinate -i -s`: typecheck passed; unit 318 files, 4,859 tests passed; build passed; e2e 544 passed, 1 skipped, none
+failed, in Chromium and WebKit, dev and both production builds (1.0 hours; `859e938` before it the same four green). Before chunk 22: chunk 21's `b30cc49`
+(e2e 449 of 449). Before that: chunk 20's final code `658f720`, the owner's Mac, 2026-11-17, from the internal-disk clone under
 `caffeinate -i -s`: typecheck passed; unit 311 files, 4,761 tests passed; build passed; e2e 414 of 415 in Chromium and
 WebKit (48.4 minutes), the one failure B-204's route walk in WebKit, 10 of 10 alone in each browser. Chunk 20's
 "Checks" has the passes before it (`cf0f5cb`: all four green, e2e 415 of 415).
@@ -2094,6 +2102,50 @@ and the rest "in some kind of documents that we can look at later" (`docs/agent/
 
 **Checks.** From `~/LocalTest/AquariumGo` under `caffeinate -i -s`. First merge `ff52709`: typecheck exit 0, unit 315 files and 4,830 tests, build exit 0, e2e 419 passed and 14 failed (all in `viewports.spec.ts`: the Collection card opened by address pushed the panel's Close button off screen; fixed with `scrollInPanel`). After the review's fixes and the release step, `5ba0fba`: typecheck exit 0, 316 files and 4,849 tests, build exit 0, e2e 441 of 441 (54.4 min). Final code `b30cc49`, after the confirmation review's fixes: `npm run typecheck` exit 0; `npm test` 316 files passed, 4,849 tests passed; `npm run build` exit 0; `npm run e2e` 449 passed (54.9 min), none failed, none flaky.
 
+### 22. The friction pass: immediate improvements, no change to what anything does (ADR-0058) — built 2026-11-25 (Captain 1); 0.11.1 on `next`
+
+The owner, 2026-11-25 (in full in ADR-0058): "Find immediate improvements that wouldn't change any of the functions
+or break anything and add them to the game. As far as the friction of the player, if there's anything that would be
+friction for the player, we need to resolve that."
+
+- *How it ran.* Research first, by playing the real game with scripted Playwright sessions (a step runner that
+  taps, prints what is on screen and takes screenshots) on a phone (390×844), a phone held sideways (844×390) and a
+  computer (1440×900): the lead played the core care loops; two play-testers (Opus 5.5) played the mid- and
+  late-game shop, and the guided first hour, buying, breeding and a shared shop on the local stub. Then three
+  builders (Opus 5.5), one area each in its own worktree under `/Volumes/Dev/Projects/AquariumGo-wt/` (`c22-live`,
+  `c22-shop`, `c22-guide`), each running its own e2e spec against its own dev server, and the lead building the
+  rest. The findings, scripts, screenshots, logs and the review are outside the repo, in
+  `/Volumes/Dev/Projects/AquariumGo-captain1/` (`findings.md` is the list).
+- *What was found.* 46 findings; four were the same thing seen twice. The worst five: on a phone held sideways the
+  tank card showed no reading and no care button at all (its header never scrolled; Settings had one line); an
+  alert about eggs being eaten led six screens above the clutch, whose advice had no button; on a phone the guide
+  left a card open over its own next step and the food in hand, so the next step was never read; selling and
+  answering bids took too many taps (an introduction above waiting bids, one bid a screen, six taps to list one
+  animal, listings changing places mid-answer); and the tank's status word looked tappable and did nothing, with
+  the care buttons under sixteen readings.
+- *What was built* (35 fixes; the CHANGELOG's 0.11.1 entry is the player's summary). Tank care: the tank bar's
+  name and status open the card; "Jump to care"; the tank card and Settings on a sideways phone. Selling: listings
+  before the introduction, a stable order, compact bids, "Skip to review". Breeding: clutches first, "Feed in
+  {tank}", "Move {name}", a jump to Breeding on an animal's card, pairs grouped by species. Getting around: the
+  Livestock list keeps its place, "Tank card" on every row, "Find" labelled, the keys in tooltips, the room dots
+  under panels, bigger tap targets. Fewer taps: "Claim all", "Set to fair price", "See what you can start", the
+  applicants note, "The results are in". The guide: the food put down, the opened card closed, Quests at the end,
+  the spotlight scrolling to its target, the hint clear of the card. Shared shops: locked-looking speed buttons,
+  "Shared" on the phone pill, "Ask for money" on the refusal.
+- *What did not change.* Nothing under `src/sim`, `src/data`, `src/types` or the persistence files; no command
+  kind, save field, schema version, dependency or migration. **The shared build hash is unchanged**: the release
+  needs Pages and the Render static site, not the shop server. Core files touched: `package.json` (the version) and `src/ui/nav/router.ts` (Back is never undone by a panel still opening). The fixes took the main chunk to 4,001.65 kB, over its 4,000 kB
+  limit, so the tour ("Show me around") became its own chunk (`GameHUD.tsx`, `LazyTour`): 3,992.84 kB. Settings was
+  tried first and put back: loaded on demand it made the phone route walk fail on the Settings addresses (5 runs
+  of 8; none of 8 on 0.11.0).
+- *Every new or changed line of text* is in `docs/agent/design/CHUNK-22/WORDS.md`: 17 new lines (buttons, links and one notice), 6 changed, and the lines that became links or moved.
+- *Left open:* BACKLOG B-234 (fifteen items; the guide's waiting steps and "Buy & place" on a phone are the two
+  that hurt most); OWNER_QUESTIONS group O (the order of "What next?", what "Fits my tanks" checks, the phone
+  pill's count, the words); `docs/agent/IDEAS.md` idea 6 (a tank picker from the tank bar).
+- *The review.* A fresh review of `fa2a1ff..32f5650` (Opus 5.5, max effort): one blocker, Settings as a lazy chunk could never be opened again after one failed load (and the full pass then showed it broke the route walk): Settings went back into the main chunk and the tour took its place; and one should-fix, the guide's put-away closed a card under a keyboard player and a card the player had reopened: fixed, with the meet card's wait raised to 8 s. A confirmation review of the fixes: no blockers; a slower phone's own focus move counted as the player using the card (fixed), use before the step was done didn't count (fixed), a tour whose file never arrived stayed "running" (it now ends itself after 10 s), and a test that couldn't fail (reworked). A read-only re-check of those: no blockers; its two notes are in B-234 (o). Each new case was seen to fail without its fix.
+
+**Checks.** On the final code `f859bcb` (the owner's Mac, 2026-11-25, the internal-disk clone under `caffeinate -i -s`, nothing else running): `npm run typecheck` exit 0; `npm test` 318 files passed, 4,859 tests passed; `npm run build` exit 0 (the main chunk 3,993.34 kB of 4,000); `npm run e2e` 544 passed, 1 skipped (the Chromium-only case below), none failed, none flaky (1.0 h). `f859bcb` adds to `859e938` the fixes for three e2e cases that were intermittent on 0.11.0 as well, each traced to its cause and measured against 0.11.0 in a worktree (BACKLOG B-234 p): the phone route walk (a real defect: the stores wrote the old address back while an address change waited for its `hashchange`, so Back did nothing; `router.ts` `seenHash`; 2 of 16 on 0.11.0, then 20 of 20), `social.spec`'s network error (the test's own race with the stub's answer; 10 of 20, then 20 of 20) and `nav.spec`'s "back from an offer" (the test compared with the wrong place, and a list now notes its place at a press; 5 of 24 in WebKit, then 48 of 48); a read-only review of them found no blockers. Before it, on `859e938` (the owner's Mac, 2026-11-25, the internal-disk clone under `caffeinate -i -s`, nothing else running): `npm run typecheck` exit 0; `npm test` 318 files passed, 4,858 tests passed; `npm run build` exit 0 (the main chunk 3,993.19 kB of 4,000); `npm run e2e` 544 passed, 1 skipped, none failed, none flaky (1.1 h). The skip is one new case that slows the processor through Chrome's own protocol and so runs in Chromium only (it passed there). Before it: `32f5650` (the first merge, Settings loaded on demand): typecheck, unit 318 files and 4,858 tests and build green, e2e 527 passed and 2 failed: the phone route walk "visitors to log" on `#/settings` (the lazy Settings; then 5 of 8 alone, so Settings went back into the main chunk) and `social.spec` "the network error" in WebKit. A pass on `087e535` was stopped at 303 e2e tests when the confirmation review's fixes landed (its typecheck, unit and build green; one failure, the same Social case, in Chromium). That Social case and the route walk are intermittent on 0.11.0 too, measured the same day beside other load: the Social case failed 10 of 20 runs alone on 0.11.0 and 5 of 20 on chunk 22; the walk 2 of 16 and 3 of 16 (BACKLOG B-234 p). Both passed in the final pass.
+
 ### Audit, 2026-11-11 (Cowork, a cloud sandbox) — merged on 2026-11-17 and released in 0.10.0 with chunk 20
 
 The owner, 2026-11-11: "Do a full audit on Aquarium Go and upgrade everything that you can find. Just do an audit,
@@ -2317,6 +2369,14 @@ it by hand with the Render CLI (`docs/ARCHITECTURE.md`; the owner's memory note 
   latest commit"; run alone, in the background) went through this time (`dep-dbkh6lp5efls73d5kt40`, about 10 min, its
   tests first). All three read 0.9.2: both `version.json` files `{"id":"74c9302-…","version":"0.9.2"}`, the shop
   server's `/health` 0.9.2.
+- **0.11.0, released 2026-11-24** at the owner's go-ahead in the session ("Just go ahead and release it"). `next`
+  (`8f955e1`) merged onto `origin/main` in the internal clone as `2510248` and pushed; the Pages run 45550391828
+  passed and `version.json` reads `{"id":"2510248-…","version":"0.11.0"}`. The shared build changed (the new
+  optional `progress.discoveredAt`), so the shop server was deployed from `2510248` first (deploy
+  `dep-dc36m6gu01pc73dnha0g`; `/health` 0.11.0, build `c14ae6b5b2a29ebf`), then the Render site
+  (`dep-dc36mkvlot8c7398mlgg`; `version.json` 0.11.0). `npx vite-node scripts/shared-smoke.ts` against the live
+  server: 27 of 27. The words (`docs/agent/design/CHUNK-21/WORDS.md`) and the sixteen defaults (OWNER_QUESTIONS
+  group N) went out as built; the owner reads them after the release.
 - **0.10.0, released 2026-11-17** at the owner's go-ahead in the session ("You have my full permission to go ahead and
   find issues and just deploy fixes"; ADR-0056): chunk 20, the audit of 2026-11-17, with the audit of 2026-11-11
   merged into it. Step 1's "the owner has played it" waived by that request. The four checks on the final code

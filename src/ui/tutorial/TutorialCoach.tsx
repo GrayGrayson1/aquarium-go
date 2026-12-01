@@ -27,7 +27,7 @@ import { guideTarget, openPanel } from '../hud/Dock';
 import { MORE_ITEMS } from '../hud/TabBar'; // lane:ui-shell (chunk 1)
 import { toggleTankCard } from '../hud/TankBar';
 import { useDockedCard, type DockedCard } from '../hud/cardDock';
-import { setCameraMode } from '../hud/ToolRail';
+import { selectTool, setCameraMode } from '../hud/ToolRail';
 import { setSpeed } from '../hud/TopBar';
 import { personalityLabel } from '../common/format';
 import { tutorialFlag } from '../common/actions';
@@ -108,6 +108,163 @@ function isWaitingStep(o: Objective): boolean {
 /** The guide switched the camera to follow the starter (it hands the view back once the step is done). */
 const guideCamera = { followed: false };
 
+/**
+ * chunk 22 (ADR-0058, G-2) — the card the guide's own button opened ("Meet them": the animal's card; "Open the tank
+ * card"), and for which step. On a phone that card folds the guide into its pill (the tank card does on a computer
+ * too), so the next step's words never showed: once the step is done the guide puts the card away after a moment,
+ * unless the player has used the card or opened something else meanwhile.
+ */
+interface GuideCard {
+  kind: 'creature' | 'tank';
+  /** The animal whose card it is (creature). */
+  id: string | null;
+  tankId: string | null;
+  /** The guide's step index when its button opened the card. */
+  step: number;
+  /** The player used the card before its step was done (the confirmation review, 2): it is theirs. */
+  used: boolean;
+}
+const guideCard: { current: GuideCard | null } = { current: null };
+let forgetGuideCard: (() => void) | null = null;
+
+const CARD_SEL: Readonly<Record<GuideCard['kind'], string>> = { creature: '[data-testid="creature-card"]', tank: '[data-testid="tank-card"]' };
+/** What counts as using the card: a touch, the wheel, a key, focus moved inside it. */
+const USE_EVENTS = ['pointerdown', 'wheel', 'keydown', 'focusin'] as const;
+
+/**
+ * An event that is the player using the card. Not the card's own focus move to its close button as it opens (Sheet:
+ * 60 ms after it opens, and much later on a slow phone: the confirmation review of chunk 22, 1; a keyboard player's
+ * move there still counts, by its key). And while the step is still to do (`doing`), not the reading the water step
+ * asks for (a tap on it is the step itself: counting it kept the card, and the guide its pill, as before G-2).
+ */
+function usesCard(e: Event, kind: GuideCard['kind'], doing: boolean): boolean {
+  const t = e.target as Element | null;
+  if (!t?.closest?.(CARD_SEL[kind])) return false;
+  if (e.type === 'focusin' && t.closest('.ag-sheet__close')) return false;
+  // (the re-check of chunk 22: scrolling the readings with the wheel is reading them, not the step's tap)
+  return !(doing && e.type !== 'wheel' && t.closest('[data-param]'));
+}
+
+/**
+ * Remember the card the guide's button just opened, only while that card stays open (the review of chunk 22, S1(b)):
+ * one the player closed and opened again is theirs, and the guide leaves it. Its use counts from now (the confirmation
+ * review, 2: the water step is done 2.5 s after its card opens, and a player reading it meanwhile lost it).
+ */
+function rememberGuideCard(c: GuideCard | null): void {
+  forgetGuideCard?.();
+  forgetGuideCard = null;
+  guideCard.current = c;
+  if (!c) return;
+  const drop = () => {
+    if (guideCard.current === c) guideCard.current = null;
+    forgetGuideCard?.();
+    forgetGuideCard = null;
+  };
+  const offShell = useShell.subscribe((s) => {
+    if (c.kind === 'tank' && !s.tankCardOpen) drop();
+  });
+  const offUI = useUI.subscribe((s) => {
+    if (c.kind === 'creature' && s.selectedCreatureId !== c.id) drop();
+  });
+  const onUse = (e: Event) => {
+    if (usesCard(e, c.kind, true)) c.used = true;
+  };
+  for (const t of USE_EVENTS) document.addEventListener(t, onUse, true);
+  forgetGuideCard = () => {
+    offShell();
+    offUI();
+    for (const t of USE_EVENTS) document.removeEventListener(t, onUse, true);
+  };
+}
+
+/** The card the guide opened for the step just done, if it is still the one it opened and unused (and forget it). */
+function takeGuideCard(done: number, now: number): GuideCard | null {
+  const c = guideCard.current;
+  if (!c || c.step < done || c.step >= now) return null;
+  rememberGuideCard(null);
+  return c.used ? null : c;
+}
+
+/**
+ * How long the card the guide opened stays after its step is done (its "done" line then shows on the guide). The
+ * animal's card longer (the review, S1(c)): "Meet them" is done as the card opens, so this is all the time a new player
+ * has to read it; the tank card's reading has been on screen a few seconds already (A11's WATER_READ_MS).
+ */
+export const GUIDE_CARD_MS: Readonly<Record<GuideCard['kind'], number>> = { creature: 8000, tank: 3500 };
+
+/** How long a step's done line shows on the guide card. */
+const DONE_LINE_MS = 4200;
+
+/**
+ * Put the guide's card away after its GUIDE_CARD_MS, unless the player uses the card (a touch, the wheel, a key or
+ * focus moved inside it: the review, S1(a), for keyboard and screen-reader players; `usesCard`), opens another card,
+ * a panel, a popover or a tool, or closes the card themselves first. A card closed with focus inside it hands focus to
+ * the guide card's own button, never to the page. `onGone` runs once it has closed it. Returns the way to call it off.
+ */
+function putAwayLater(c: GuideCard, onGone: () => void): () => void {
+  const sel = CARD_SEL[c.kind];
+  let over = false;
+  const onUse = (e: Event) => {
+    if (usesCard(e, c.kind, false)) stop();
+  };
+  const unsubUI = useUI.subscribe((s, p) => {
+    if (s.panel !== p.panel || s.selectedCreatureId !== p.selectedCreatureId || s.focusedTankId !== p.focusedTankId || s.tool !== p.tool || s.view !== p.view) stop();
+  });
+  const unsubShell = useShell.subscribe((s, p) => {
+    if (s.tankCardOpen !== p.tankCardOpen || s.popover !== p.popover) stop();
+  });
+  for (const t of USE_EVENTS) document.addEventListener(t, onUse, true);
+  const timer = window.setTimeout(() => {
+    stop();
+    const ui = useUI.getState();
+    const sh = useShell.getState();
+    if (ui.panel || sh.popover || ui.tool !== 'none') return;
+    const focused = !!document.activeElement?.closest?.(sel);
+    let closed = false;
+    if (c.kind === 'creature') {
+      // (a computer's animal card sits on the right, clear of the guide: it stays)
+      if (ui.selectedCreatureId === c.id && (window.matchMedia?.(BOTTOM_SHEET_QUERY).matches ?? false)) {
+        ui.set({ selectedCreatureId: null });
+        closed = true;
+      }
+    } else if (sh.tankCardOpen && !ui.selectedCreatureId && ui.focusedTankId === c.tankId) {
+      sh.set({ tankCardOpen: false });
+      closed = true;
+    }
+    if (!closed) return;
+    if (focused) focusGuide(sel);
+    onGone();
+  }, GUIDE_CARD_MS[c.kind]);
+  function stop() {
+    if (over) return;
+    over = true;
+    window.clearTimeout(timer);
+    unsubUI();
+    unsubShell();
+    for (const t of USE_EVENTS) document.removeEventListener(t, onUse, true);
+  }
+  return stop;
+}
+
+/**
+ * Focus was in the card the guide put away: on to the guide card's own button (its first button if the step has
+ * none), as soon as the guide is back from its pill (it waits for the pill to leave). Not if the player has put focus
+ * somewhere else meanwhile.
+ */
+function focusGuide(cardSel: string): void {
+  const until = performance.now() + 2000;
+  const tick = () => {
+    const a = document.activeElement as HTMLElement | null;
+    const lost = !a || a === document.body || !!a.closest(cardSel);
+    if (!lost) return;
+    const card = document.querySelector<HTMLElement>('section[data-testid="tutorial-card"]');
+    const btn = card?.querySelector<HTMLElement>('[data-guide-showme]') ?? card?.querySelector<HTMLElement>('button');
+    if (btn) btn.focus({ preventScroll: true });
+    else if (performance.now() < until) window.setTimeout(tick, 50);
+  };
+  window.setTimeout(tick, 50);
+}
+
 /** "Speed up" on a waiting step is temporary: the guide hands back the previous speed when the step completes. */
 const guideSpeed: { from: GameSpeed | null } = { from: null };
 
@@ -145,13 +302,17 @@ export function showMe(target: string, g: GameState) {
     case 'tank-card-toggle': {
       // opens it, or brings a covered card to the front (never closes it)
       const sh = useShell.getState();
+      const wasOpen = sh.tankCardOpen; // chunk 22 (G-2): a card the player had opened is theirs, not the guide's
       if (!sh.tankCardOpen || ui.panel || ui.selectedCreatureId) toggleTankCard();
+      rememberGuideCard(!wasOpen && useShell.getState().tankCardOpen ? { kind: 'tank', id: null, tankId: useUI.getState().focusedTankId, step: g.progress.tutorial?.step ?? -1, used: false } : null);
       break;
     }
     case 'creature-name': {
       const starter = guideAnimal(g, ui.focusedTankId);
+      const was = ui.selectedCreatureId; // chunk 22 (G-2)
       if (starter) ui.set({ selectedCreatureId: starter.id, view: 'tank', panel: null, focusedTankId: starter.tankId ?? ui.focusedTankId });
       else ui.toast('There’s no animal to show right now. Bring one home from the Market first.', 'info');
+      rememberGuideCard(starter && was !== starter.id ? { kind: 'creature', id: starter.id, tankId: starter.tankId ?? null, step: g.progress.tutorial?.step ?? -1, used: false } : null);
       break;
     }
     case 'scene':
@@ -295,8 +456,27 @@ export function TutorialCoach() {
   const [confirmSkip, setConfirmSkip] = useState(false);
   const cur = currentCoachStep(game, fine);
   const lastIdx = useRef<number | null>(null);
+  const lastStepId = useRef<string | null>(null); // chunk 22 (G-1): the step just done, at an advance
+  const putAway = useRef<(() => void) | null>(null); // chunk 22 (G-2)
   const [justAdvanced, setJustAdvanced] = useState(false);
   const [doneLine, setDoneLine] = useState<string | null>(null);
+  // chunk 22 (G-2, the review's S1(c)): the done line has one timer, so the guide can show it again, for its full time,
+  // when it puts the card away (under the card the guide is only its pill, and the line went unseen)
+  const doneTimer = useRef(0);
+  const lastDone = useRef<string | null>(null);
+  const showDone = useRef((line: string | null, ms: number) => {
+    window.clearTimeout(doneTimer.current);
+    lastDone.current = line;
+    setDoneLine(line);
+    doneTimer.current = window.setTimeout(() => setDoneLine(null), ms);
+  }).current;
+  useEffect(
+    () => () => {
+      putAway.current?.();
+      window.clearTimeout(doneTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!cur) return;
@@ -306,11 +486,30 @@ export function TutorialCoach() {
       // two waiting steps in a row ("Word gets around" → reputation): ×3 carries over instead of dropping to 1× for
       // a second wait the player would have to speed up again
       const slowed = isWaitingStep(cur.step.objective) ? false : restoreGuideSpeed();
-      setDoneLine(slowed ? `${cur.prevDone ?? 'Done.'} Back to normal speed.` : cur.prevDone);
+      const line = slowed ? `${cur.prevDone ?? 'Done.'} Back to normal speed.` : cur.prevDone;
       setCollapsed(false);
       setConfirmSkip(false);
+      const shown = useSettings.getState().showTutorialHints && !useTour.getState().running;
+      // chunk 22 (ADR-0058, G-1): the feed step is done with one tap of food, but the food stayed in hand, and on a
+      // phone its prompt ("Tap the water to drop …") hides the guide card, so the next step was never read. The guide
+      // puts the food down as it moves on (only here: feeding outside the guide keeps the tool as it was)
+      if (shown && lastStepId.current === 'feed') {
+        const ui = useUI.getState();
+        if (ui.tool === 'feed' || ui.tool === 'target_feed') selectTool('none');
+        const sh = useShell.getState();
+        if (sh.popover === 'food' || sh.popover === 'target_food') sh.set({ popover: null });
+      }
+      // chunk 22 (G-2): the card the guide's button opened for the step just done goes away after a moment, and the
+      // done line shows again, for its full time, once it has gone (until then it is held: the guide is a pill)
+      const card = takeGuideCard(lastIdx.current, cur.index);
+      // (a computer's animal card sits on the right, clear of the guide: it isn't put away)
+      const away = shown && !!card && (card.kind === 'tank' || bottomSheets);
+      if (away && card) {
+        putAway.current?.();
+        putAway.current = putAwayLater(card, () => showDone(lastDone.current, DONE_LINE_MS));
+      }
+      showDone(line, away && card ? GUIDE_CARD_MS[card.kind] + 1000 : DONE_LINE_MS);
       const t = window.setTimeout(() => setJustAdvanced(false), 1400);
-      const t2 = window.setTimeout(() => setDoneLine(null), 4200);
       // a follow-cam the guide started ends with its step (after a moment to enjoy the behaviour)
       const t3 = guideCamera.followed
         ? window.setTimeout(() => {
@@ -320,14 +519,15 @@ export function TutorialCoach() {
         : 0;
       return () => {
         window.clearTimeout(t);
-        window.clearTimeout(t2);
         if (t3) window.clearTimeout(t3);
       };
     }
     lastIdx.current = cur.index;
   }, [cur?.index]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (cur) lastIdx.current = cur.index;
+    if (!cur) return;
+    lastIdx.current = cur.index;
+    lastStepId.current = cur.step.id;
   });
   // guide finished or skipped while sped up: hand the speed back too
   const hasStep = !!cur;
@@ -345,6 +545,10 @@ export function TutorialCoach() {
     else if (tutDone && saveId && sawGuide.current === saveId) {
       sawGuide.current = null;
       setFinale(true);
+      // chunk 22 (ADR-0058, G-3): the last step ends as Research opens, and on a phone its sheet covers the finale
+      // card: Research turns to its Quests tab, where the guide's reward waits (the finale shows when it closes)
+      const ui = useUI.getState();
+      if (bottomSheets && ui.panel === 'research') ui.set({ panelTarget: 'tab:quests' });
     }
   }, [cur?.index, tutDone, saveId, hints]); // eslint-disable-line react-hooks/exhaustive-deps
 

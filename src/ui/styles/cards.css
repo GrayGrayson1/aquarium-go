@@ -50,6 +50,7 @@
 
 .ag-behaviour { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; padding: 10px 12px; border-radius: 14px; background: linear-gradient(90deg, rgba(94, 234, 212, 0.1), rgba(94, 234, 212, 0.02)); border: 1px solid rgba(94, 234, 212, 0.2); font-size: calc(13px * var(--text-scale)); }
 .ag-behaviour strong { font-weight: 640; }
+.ag-behaviour__jump { margin: 0 0 0 auto; flex: none; } /* chunk 22 (C-6): the way down to Breeding */
 .ag-behaviour__pulse { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--c-aqua); flex: none; }
 .ag-behaviour__pulse::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--c-aqua); animation: ag-ping 1.8s var(--ease-out) infinite; }
 @keyframes ag-ping { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.8); opacity: 0; } }
@@ -287,3 +288,16 @@
 .ag-thead__reason.is-danger { color: var(--c-danger); }
 /* lane:ui-shell (chunk 6, B-196) — the header's Move tank action, left-aligned under the chips */
 .ag-thead__move { justify-self: start; margin-top: 4px; }
+/* chunk 22 (A-7): Settings on a phone held sideways, "Save now" at the end of the page (SettingsPanel) */
+.ag-settings__savefoot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+@media (max-height: 500px) and (orientation: landscape) {
+  /* and no subtitle there, as the panels' headers drop theirs (panels.css, R07-03); About has the version */
+  .ag-settings.ag-sheet--bottom .ag-sheet__sub { display: none; }
+  .ag-settings.ag-sheet--bottom .ag-sheet__head { padding-top: 4px; padding-bottom: 8px; align-items: center; min-height: 58px; }
+}
+/* chunk 22 (A-6): a phone held sideways. Only the name stays in the tank card's header; the chips, the problem lines
+   and Move tank lead the body and scroll with it (.ag-thead--body), above the sticky tabs (whose own margin pulls
+   them 16 px up, hence the 30). */
+.ag-thead--short .ag-thead__name { margin: 0; font-size: calc(20px * var(--text-scale)); }
+.ag-thead--body { margin-bottom: 30px; }
+.ag-tcard:has(.ag-thead--short) .ag-sheet__head { min-height: 58px; padding-top: 4px; padding-bottom: 8px; align-items: center; } /* 58: the one toast a sideways phone shows sits in this row */

@@ -48,6 +48,10 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-speed { padding: 0 12px 0 4px; gap: 10px; min-height: 48px; }
 .ag-speed .ag-seg { background: transparent; border: 0; padding: 0; }
 .ag-speed .ag-seg__item { min-width: 40px; min-height: 38px; padding: 0 10px; }
+/* chunk 22 (G-6) — a shared shop's member who may not pause or change the speed: the buttons look locked (a press
+   still says why) */
+.ag-seg__item.is-locked { opacity: 0.45; cursor: not-allowed; }
+.ag-speed:has(.ag-seg__item.is-locked) .ag-speed__label { opacity: 0.6; }
 .ag-speed__label { min-width: 46px; font-size: calc(12px * var(--text-scale)); color: var(--c-ink-2); font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
 
 .ag-money-pill { position: relative; gap: 9px; padding: 0 16px 0 8px; min-height: 48px; }
@@ -130,6 +134,13 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-event__text { font-size: calc(13px * var(--text-scale)); line-height: 1.4; }
 .ag-event__meta { display: flex; gap: 10px; align-items: center; font-size: calc(11px * var(--text-scale)); color: var(--c-ink-3); margin-top: 1px; }
 .ag-event__meta .ag-linkbtn { font-size: calc(11px * var(--text-scale)); padding: 0; }
+/* chunk 22 (S-10): on a touch screen the bell's small links (a row's tank name and "Claim it", "View listing"…; Mark
+   read, Clear all, Full event log) and its filter chips took a tap 14 to 26 px tall. An invisible box centred on each
+   makes the target at least 34 px without moving or restyling anything. */
+@media (pointer: coarse) {
+  .ag-alerts-pop .ag-linkbtn, .ag-alerts-pop .ag-chip--sm { position: relative; }
+  .ag-alerts-pop .ag-linkbtn::before, .ag-alerts-pop .ag-chip--sm::before { content: ''; position: absolute; left: -3px; right: -3px; top: 50%; height: max(100%, 34px); transform: translateY(-50%); }
+}
 
 /* ───────── Tank bar ───────── */
 .ag-tankbar { position: absolute; top: calc(var(--edge) + var(--topbar-h) + 10px); left: var(--edge); display: flex; gap: 8px; align-items: stretch; transition: opacity .25s; }
@@ -140,6 +151,9 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-switcher__arrow:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
 .ag-switcher__label { display: grid; gap: 1px; padding: 0 6px; min-width: 150px; max-width: 240px; }
 .ag-switcher__name { font-family: var(--font-display); font-size: calc(15.5px * var(--text-scale)); font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variation-settings: 'opsz' 30, 'SOFT' 60; }
+/* chunk 22 (F-02): the name and status are one button that opens the tank card (it looks as the label always did) */
+.ag-switcher__open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ag-switcher__open:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 2px; }
 /* Audit 2026-11-17 (G28): "No tank · Buy one" opens Build › Tanks */
 .ag-switcher__buy { padding: 0; border: 0; background: none; font: inherit; color: var(--c-aqua); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ag-switcher__buy:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 2px; border-radius: 4px; }
@@ -621,6 +635,18 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
     right: calc(min(var(--sheet-w), 100vw) + var(--edge) * 3 + 76px);
     width: fit-content;
   }
+  /* chunk 22 (ADR-0058, G-5) — and beside an open panel (Build stays open while a piece is placed: the guide's habitat
+     step), where qol.css centres the prompt from the left edge and the guide card covered its start ("…ana · R
+     rotates"): it starts right of the card, and the piece's buttons take a line of their own, as on a phone */
+  :root:not(:has(.pn-sheet--side.is-max)) .ag-hud.has-panel:has(.ag-hud__coach .ag-coach) .ag-toolhint {
+    left: calc(340px + var(--edge) * 2);
+    right: calc(var(--pn-w) + var(--pn-right) + var(--edge));
+    width: fit-content;
+    max-width: calc(100% - 340px - var(--pn-w) - var(--pn-right) - var(--edge) * 3);
+  }
+  :root:not(:has(.pn-sheet--side.is-max)) .ag-hud.has-panel:has(.ag-hud__coach .ag-coach) .ag-toolhint:has(.ag-toolhint__piece) { flex-wrap: wrap; row-gap: 6px; }
+  :root:not(:has(.pn-sheet--side.is-max)) .ag-hud.has-panel:has(.ag-hud__coach .ag-coach) .ag-toolhint:has(.ag-toolhint__piece) > .ag-grow { flex: 1 1 60%; }
+  :root:not(:has(.pn-sheet--side.is-max)) .ag-hud.has-panel:has(.ag-hud__coach .ag-coach) .ag-toolhint__piece { order: 5; flex: 1 0 100%; justify-content: center; }
 }
 
 /* lane:qa-visual — phones: a soft top scrim under the top bar + tank bar. Bright room details (a hall's glowing
