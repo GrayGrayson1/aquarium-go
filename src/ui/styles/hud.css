@@ -149,6 +149,9 @@ button.ag-hudpill:disabled { opacity: 0.45; cursor: not-allowed; }
 .ag-switcher__arrow:hover:not(:disabled) { background: var(--c-fill-2); color: var(--c-ink); }
 .ag-switcher__arrow:disabled { opacity: 0.3; cursor: default; }
 .ag-switcher__arrow:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
+.ag-switcher__pick { display: grid; place-items: center; flex: none; width: 28px; height: 40px; padding: 0; border-radius: 10px; border: 0; background: transparent; color: var(--c-ink-2); cursor: pointer; transition: background .2s, color .2s; } /* chunk 23 (IDEAS 6): the tank picker */
+.ag-switcher__pick:hover, .ag-switcher__pick.is-on { background: var(--c-fill-2); color: var(--c-ink); }
+.ag-switcher__pick:focus-visible { outline: 2px solid var(--c-aqua); outline-offset: 1px; }
 .ag-switcher__label { display: grid; gap: 1px; padding: 0 6px; min-width: 150px; max-width: 240px; }
 .ag-switcher__name { font-family: var(--font-display); font-size: calc(15.5px * var(--text-scale)); font-weight: 540; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variation-settings: 'opsz' 30, 'SOFT' 60; }
 /* chunk 22 (F-02): the name and status are one button that opens the tank card (it looks as the label always did) */
