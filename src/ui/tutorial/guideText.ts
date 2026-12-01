@@ -14,6 +14,8 @@ import { interpolate } from '@/sim/facility/progression';
 import { FRIEND_HOURS, friendBlocker } from '@/sim/facility/visitors';
 import { formatClock } from '@/sim/time';
 import { findSpecies } from '@/data/species';
+import { creaturesInTank } from '@/sim/life'; // chunk 23 (B-234 a)
+import { ANIMAL_THRESHOLDS, animalStatus } from '@/sim/tankStatus'; // chunk 23 (B-234 a)
 import { safe } from '../common/safe';
 import { convertTempText } from '../common/format';
 
@@ -132,10 +134,16 @@ export interface FriendWait {
 }
 
 /**
- * A1 — on a step that waits on friends, why none can come right now (the sim's `friendBlocker`), in the guide's words.
- * Null when a friend can drop by, or on any other step.
+ * chunk 23 (B-234 a, C-3) — a wait with the tank it is about and the tank's own line it quotes (`reason`, null when
+ * there is none to quote), so the guide's button can do what the words name (TutorialCoach, `waitFix`).
  */
-export function friendWait(g: GameState, stepId: string): FriendWait | null {
+export interface GuideWait extends FriendWait {
+  tankId?: string;
+  reason?: string | null;
+}
+
+/** friendWait's rule, keeping the tank and its line. */
+function waitFor(g: GameState, stepId: string): GuideWait | null {
   if (!FRIEND_STEPS.has(stepId)) return null;
   const b = safe('friendBlocker', () => friendBlocker(g), null);
   if (!b) return null;
@@ -145,5 +153,46 @@ export function friendWait(g: GameState, stepId: string): FriendWait | null {
   const here = Object.values(g.creatures).filter((c) => (c.status === 'alive' || c.status === 'listed') && c.tankId);
   const who = here.length === 1 ? `${here[0].name} is` : 'your animals are';
   const why = b.reason ? convertTempText(b.reason, useSettings.getState().tempUnit) ?? b.reason : 'Open the tank card to see what’s wrong.';
-  return { text: `Friends won’t visit until ${who} doing better. ${why}${/[.!?]$/.test(why) ? '' : '.'}`, time: false };
+  return { text: `Friends won’t visit until ${who} doing better. ${why}${/[.!?]$/.test(why) ? '' : '.'}`, time: false, tankId: b.tankId, reason: b.reason };
+}
+
+/**
+ * A1 — on a step that waits on friends, why none can come right now (the sim's `friendBlocker`), in the guide's words.
+ * Null when a friend can drop by, or on any other step.
+ */
+export function friendWait(g: GameState, stepId: string): FriendWait | null {
+  const w = waitFor(g, stepId);
+  if (!w) return null;
+  const { tankId: _tank, reason: _reason, ...out } = w;
+  return out;
+}
+
+/**
+ * chunk 23 (B-234 a, C-3, with B-232 a) — what a waiting step should tell the player now: friendWait's reason, or, when
+ * friends can still come (or it is only night), an animal in trouble: in danger, or very hungry, which ×3 turns into
+ * starving within minutes. Its words are the tank's own line ("Finn is very hungry — time to feed it micro pellets.").
+ * Never `time`: the guide drops its ×3 for it (TutorialCoach). Null on any other step.
+ */
+export function guideWait(g: GameState, stepId: string): GuideWait | null {
+  const w = waitFor(g, stepId);
+  if (!FRIEND_STEPS.has(stepId) || (w && !w.time)) return w;
+  return safe('troubleWait', () => troubleWait(g), null) ?? w;
+}
+
+function troubleWait(g: GameState): GuideWait | null {
+  const here = (c: Creature) => c.status === 'alive' || c.status === 'listed';
+  for (const id of g.tankOrder) {
+    const tank = g.tanks[id];
+    if (!tank) continue;
+    let reason: string | null = null;
+    if (tank.cache?.animalStatus === 'danger' && tank.cache.statusReason) reason = tank.cache.statusReason;
+    else {
+      const list = creaturesInTank(g, id).filter(here);
+      if (list.some((c) => c.stats.hunger >= ANIMAL_THRESHOLDS.hungryHunger)) reason = animalStatus(list, g).reason;
+    }
+    if (!reason) continue;
+    const text = convertTempText(reason, useSettings.getState().tempUnit) ?? reason;
+    return { text: `${text}${/[.!?]$/.test(text) ? '' : '.'}`, time: false, tankId: id, reason };
+  }
+  return null;
 }

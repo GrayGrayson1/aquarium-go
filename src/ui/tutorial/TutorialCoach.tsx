@@ -32,9 +32,15 @@ import { setSpeed } from '../hud/TopBar';
 import { personalityLabel } from '../common/format';
 import { tutorialFlag } from '../common/actions';
 import { Spotlight, useSpotlightTarget } from './Spotlight'; // chunk 19 (ADR-0055 decision 7, QOL-008)
-import { guideAim } from './guideTargets'; // chunk 19 (QOL-008)
+import { fixAim, guideAim } from './guideTargets'; // chunk 19 (QOL-008); chunk 23 (B-234 a)
 import { startTour, useTour } from './tourStore'; // chunk 19 (QOL-008)
-import { FINE_POINTER, currentCoachStep, friendWait, guideAnimal } from './guideText'; // audit 2026-11-17 (A1, A13)
+import { FINE_POINTER, currentCoachStep, guideAnimal, guideWait } from './guideText'; // audit 2026-11-17 (A1, A13)
+import { isSwipe, waitFix } from './guideFix'; // chunk 23 (B-234 a, o)
+import { visibleTimeout } from './visibleTimer'; // chunk 23 (B-234 o)
+import { goFix } from '../common/fixLinks'; // chunk 23 (B-234 a)
+import { useFind } from '../search/findStore'; // chunk 23 (B-234 o)
+import { useNav } from '../nav/router'; // chunk 23 (B-232 a)
+import { useTankCardTab } from '../cards/tankCardTab'; // chunk 23 (B-232 a)
 
 // (the step's words moved to ./guideText, shared with Research › Quests)
 export { currentCoachStep, type CoachStep } from './guideText';
@@ -78,7 +84,7 @@ function stepProgress(g: GameState, o: Objective): Progress | null {
 const COUNTER_WORDS: Record<string, [string, string]> = { friend_visits: ['friend visit', 'friend visits'], sales: ['sale', 'sales'], feeds: ['feed', 'feeds'], decor_placed: ['decor piece placed', 'decor pieces placed'], visitors: ['visitor', 'visitors'] };
 
 /** Words for an objective the sim didn't label ("friend visit or sale"). */
-function objectiveLabel(o: Objective, n: number): string {
+export function objectiveLabel(o: Objective, n: number): string {
   const one = n === 1 ? 0 : 1;
   switch (o.type) {
     case 'counter':
@@ -86,7 +92,9 @@ function objectiveLabel(o: Objective, n: number): string {
     case 'reputation':
       return o.label ?? 'reputation';
     case 'any': {
-      const parts = o.of.filter((x) => x.type !== 'flag').map((x) => objectiveLabel(x, n));
+      // (chunk 23, B-234 m: a counter that isn't counted from the step's start is met as the step begins or not at all,
+      // as "A visitor!"'s earlier tips are: it is never what the bar measures)
+      const parts = o.of.filter((x) => x.type !== 'flag' && !(x.type === 'counter' && !x.relative)).map((x) => objectiveLabel(x, n));
       return [...new Set(parts)].join(' or ') || 'to go';
     }
     case 'cond':
@@ -130,6 +138,8 @@ let forgetGuideCard: (() => void) | null = null;
 const CARD_SEL: Readonly<Record<GuideCard['kind'], string>> = { creature: '[data-testid="creature-card"]', tank: '[data-testid="tank-card"]' };
 /** What counts as using the card: a touch, the wheel, a key, focus moved inside it. */
 const USE_EVENTS = ['pointerdown', 'wheel', 'keydown', 'focusin'] as const;
+/** chunk 23 (B-234 o): what follows a touch on a reading (a swipe or the step's own tap). */
+const MOVE_EVENTS = ['pointermove', 'pointerup', 'pointercancel'] as const;
 
 /**
  * An event that is the player using the card. Not the card's own focus move to its close button as it opens (Sheet:
@@ -166,14 +176,33 @@ function rememberGuideCard(c: GuideCard | null): void {
   const offUI = useUI.subscribe((s) => {
     if (c.kind === 'creature' && s.selectedCreatureId !== c.id) drop();
   });
+  // chunk 23 (B-234 o): a touch that goes down on a reading while the step is still to do is the step's own tap, unless
+  // it moves (a swipe through the card's readings is reading it, as the wheel is): the browser then takes it for a
+  // scroll (pointercancel), or it moves past SWIPE_PX
+  let down: { id: number; x: number; y: number } | null = null;
   const onUse = (e: Event) => {
     if (usesCard(e, c.kind, true)) c.used = true;
+    else if (e.type === 'pointerdown' && usesCard(e, c.kind, false)) {
+      const p = e as PointerEvent;
+      down = { id: p.pointerId, x: p.clientX, y: p.clientY };
+    }
+  };
+  const onMove = (e: Event) => {
+    const p = e as PointerEvent;
+    if (!down || p.pointerId !== down.id) return;
+    if (e.type === 'pointerup') down = null;
+    else if (e.type === 'pointercancel' || isSwipe(p.clientX - down.x, p.clientY - down.y)) {
+      c.used = true;
+      down = null;
+    }
   };
   for (const t of USE_EVENTS) document.addEventListener(t, onUse, true);
+  for (const t of MOVE_EVENTS) document.addEventListener(t, onMove, true);
   forgetGuideCard = () => {
     offShell();
     offUI();
     for (const t of USE_EVENTS) document.removeEventListener(t, onUse, true);
+    for (const t of MOVE_EVENTS) document.removeEventListener(t, onMove, true);
   };
 }
 
@@ -213,12 +242,17 @@ function putAwayLater(c: GuideCard, onGone: () => void): () => void {
   const unsubShell = useShell.subscribe((s, p) => {
     if (s.tankCardOpen !== p.tankCardOpen || s.popover !== p.popover) stop();
   });
+  // chunk 23 (B-234 o): Find anything is something else opened too
+  const unsubFind = useFind.subscribe((s) => {
+    if (s.open) stop();
+  });
   for (const t of USE_EVENTS) document.addEventListener(t, onUse, true);
-  const timer = window.setTimeout(() => {
+  // (chunk 23, B-234 o: only while the page is on screen)
+  const cancelTimer = visibleTimeout(() => {
     stop();
     const ui = useUI.getState();
     const sh = useShell.getState();
-    if (ui.panel || sh.popover || ui.tool !== 'none') return;
+    if (ui.panel || sh.popover || ui.tool !== 'none' || useFind.getState().open) return;
     const focused = !!document.activeElement?.closest?.(sel);
     let closed = false;
     if (c.kind === 'creature') {
@@ -238,9 +272,10 @@ function putAwayLater(c: GuideCard, onGone: () => void): () => void {
   function stop() {
     if (over) return;
     over = true;
-    window.clearTimeout(timer);
+    cancelTimer();
     unsubUI();
     unsubShell();
+    unsubFind();
     for (const t of USE_EVENTS) document.removeEventListener(t, onUse, true);
   }
   return stop;
@@ -304,11 +339,14 @@ export function showMe(target: string, g: GameState) {
       const sh = useShell.getState();
       const wasOpen = sh.tankCardOpen; // chunk 22 (G-2): a card the player had opened is theirs, not the guide's
       if (!sh.tankCardOpen || ui.panel || ui.selectedCreatureId) toggleTankCard();
+      // chunk 23 (B-232 a): on its readings, which the water step asks about (it counts only while they show)
+      useTankCardTab.setState({ want: 'water' });
       rememberGuideCard(!wasOpen && useShell.getState().tankCardOpen ? { kind: 'tank', id: null, tankId: useUI.getState().focusedTankId, step: g.progress.tutorial?.step ?? -1, used: false } : null);
       break;
     }
     case 'creature-name': {
-      const starter = guideAnimal(g, ui.focusedTankId);
+      // chunk 23 (B-232 a): the animal the step's words name (with the starter gone, the focused tank's used to win)
+      const starter = guideAnimal(g);
       const was = ui.selectedCreatureId; // chunk 22 (G-2)
       if (starter) ui.set({ selectedCreatureId: starter.id, view: 'tank', panel: null, focusedTankId: starter.tankId ?? ui.focusedTankId });
       else ui.toast('There’s no animal to show right now. Bring one home from the Market first.', 'info');
@@ -319,7 +357,7 @@ export function showMe(target: string, g: GameState) {
       setCameraMode(ui.cameraMode === 'orbit' ? 'close' : 'orbit');
       break;
     case 'follow-starter': {
-      const starter = guideAnimal(g, ui.focusedTankId);
+      const starter = guideAnimal(g); // chunk 23 (B-232 a): the one "Follow {name}" names
       if (starter) {
         ui.set({ view: 'tank', panel: null, focusedTankId: starter.tankId ?? ui.focusedTankId, followCreatureId: starter.id });
         setCameraMode('follow');
@@ -361,7 +399,7 @@ const HABITAT_PICK: Record<string, string> = {
 
 const SHOW_ME_LABEL: Record<string, string> = {
   'tool-feed': 'Open the food',
-  'tool-target-feed': 'Target feed',
+  'tool-target-feed': 'Open Target', // chunk 23 (B-232 a, A14): the tool rail's "Target", as the step's words name it
   'tank-card-toggle': 'Open the tank card',
   'creature-name': 'Meet them',
   scene: 'Try the camera',
@@ -462,18 +500,19 @@ export function TutorialCoach() {
   const [doneLine, setDoneLine] = useState<string | null>(null);
   // chunk 22 (G-2, the review's S1(c)): the done line has one timer, so the guide can show it again, for its full time,
   // when it puts the card away (under the card the guide is only its pill, and the line went unseen)
-  const doneTimer = useRef(0);
+  // (chunk 23, B-234 o: counted only while the page is on screen)
+  const doneTimer = useRef<(() => void) | null>(null);
   const lastDone = useRef<string | null>(null);
   const showDone = useRef((line: string | null, ms: number) => {
-    window.clearTimeout(doneTimer.current);
+    doneTimer.current?.();
     lastDone.current = line;
     setDoneLine(line);
-    doneTimer.current = window.setTimeout(() => setDoneLine(null), ms);
+    doneTimer.current = visibleTimeout(() => setDoneLine(null), ms);
   }).current;
   useEffect(
     () => () => {
       putAway.current?.();
-      window.clearTimeout(doneTimer.current);
+      doneTimer.current?.();
     },
     [],
   );
@@ -559,13 +598,28 @@ export function TutorialCoach() {
   const tankCardOpen = useShell((s) => s.tankCardOpen);
   // A11 — the water step: while the tank card is on screen the guide is folded beside it, but it still points at the
   // reading it asks about, and counts it as read after a moment (opening the card used to end the step at once)
-  const waterCard = cur?.step.id === 'water' && dockedCard === 'tank';
+  // (chunk 23, B-232 a: only while the card shows its readings, the Water tab, and the page is on screen)
+  const cardTab = useNav((s) => s.tab.tankCard);
+  const waterStep = cur?.step.id === 'water' && dockedCard === 'tank';
+  const waterCard = waterStep && (cardTab ?? 'water') === 'water';
   useEffect(() => {
     if (!waterCard) return;
-    const t = window.setTimeout(() => tutorialFlag('read_water'), WATER_READ_MS);
-    return () => window.clearTimeout(t);
+    return visibleTimeout(() => tutorialFlag('read_water'), WATER_READ_MS);
   }, [waterCard]);
-  const aimNow = cur && game && hints && !touring && (!collapsed || (waterCard && !userCollapsed)) ? guideAim(cur.step.id, cur.step.hintTarget === 'tool-feed' && /target-feed/i.test(cur.step.body) ? 'tool-target-feed' : cur.step.hintTarget, game.progress.tutorial?.starterId || game.starterId, { panel, popover, tool, tankCardOpen, mobile }, cur.step.reward?.unlocks ?? []) : null;
+  // A1 — a step waiting on friends says why none can come (no animal on show, one unwell, night) instead of waiting in
+  // silence; "Speed up" is offered only when time is what's missing. A17 — and says when time is paused. Chunk 23
+  // (B-234 a): and an animal in trouble, with a button that does what the line says (`fix`)
+  const wait = cur && game && isWaitingStep(cur.step.objective) ? guideWait(game, cur.step.id) : null;
+  const fix = game ? waitFix(game, wait, performance.now()) : null;
+  // chunk 23 (B-234 a, C-3, with B-232 a): the guide's ×3 ends as soon as the waiting step has something for the player
+  // to do or an animal is in trouble (it stayed on, and an animal could starve while the guide fast-forwarded); "Speed
+  // up" comes back once it is sorted
+  const mustSlow = speed === 3 && guideSpeed.from != null && !!wait && !wait.time;
+  useEffect(() => {
+    if (mustSlow && restoreGuideSpeed()) showDone('Back to normal speed.', DONE_LINE_MS);
+  }, [mustSlow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const screen = { panel, popover, tool, tankCardOpen, mobile };
+  const aimNow = cur && game && hints && !touring && (!collapsed || (waterStep && !userCollapsed)) ? fix ? fixAim(fix.to.kind, screen) : guideAim(cur.step.id, cur.step.hintTarget === 'tool-feed' && /target-feed/i.test(cur.step.body) ? 'tool-target-feed' : cur.step.hintTarget, game.progress.tutorial?.starterId || game.starterId, screen, cur.step.reward?.unlocks ?? []) : null;
   const spotRect = useSpotlightTarget(aimNow?.candidates ?? [], { scrollIntoView: true });
 
   if (touring) return null;
@@ -597,9 +651,8 @@ export function TutorialCoach() {
   const waiting = isWaitingStep(cur.step.objective);
   const progress = waiting ? stepProgress(game, cur.step.objective) : null;
   const pct = progress ? Math.max(0, Math.min(1, progress.cur / Math.max(1, progress.max))) : 0;
-  // A1 — a step waiting on friends says why none can come (no animal on show, one unwell, night) instead of waiting in
-  // silence; "Speed up" is offered only when time is what's missing. A17 — and says when time is paused.
-  const wait = waiting ? friendWait(game, cur.step.id) : null;
+  // (chunk 23) the food picker the fix opened is open: say what to do there, as the feed step does
+  const fixOpened = fix?.to.kind === 'feed' && (popover === 'food' || popover === 'target_food');
   const timeHelps = waiting && (!wait || wait.time);
   const paused = timeHelps && speed === 0;
 
@@ -736,6 +789,13 @@ export function TutorialCoach() {
                       <Button size="sm" variant="primary" data-testid="coach-wait-market" onClick={() => openPanel('market', 'tab:shop')}>
                         <Store size={14} /> Open the Market
                       </Button>
+                    ) : fix ? (
+                      // chunk 23 (B-234 a, C-3) — the line names a fix: the button does it (it said "Open Tanks")
+                      !fixOpened && (
+                        <Button size="sm" variant="primary" data-testid="coach-wait-fix" data-guide-showme="" onClick={() => { sfx('open'); goFix(fix.to); }}>
+                          <Hand size={14} /> {fix.label}
+                        </Button>
+                      )
                     ) : (
                       showLabel && (
                         <Button size="sm" variant={timeHelps && speed > 0 && speed < 3 ? 'ghost' : 'primary'} onClick={() => showMe(action, game)} data-testid={canNext ? undefined : 'tutorial-next'} data-guide-showme="">
@@ -743,9 +803,9 @@ export function TutorialCoach() {
                         </Button>
                       )
                     )}
-                    {opened && (
+                    {(fix ? fixOpened && 'Pick a food' : opened) && (
                       <span className="ag-coach__note ag-coach__note--do" data-testid="tutorial-hint">
-                        <Hand size={13} aria-hidden /> {opened}
+                        <Hand size={13} aria-hidden /> {fix ? 'Pick a food' : opened}
                       </span>
                     )}
                     {timeHelps && speed > 0 && speed < 3 && (

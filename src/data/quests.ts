@@ -18,7 +18,8 @@
  * Tutorial steps only count progress made AFTER the step starts: flags must be raised during the step, `relative`
  * counter objectives are measured from the step's start (ProgressState.tutorial.stepBaselines), and the upgrade step
  * needs reputation earned during it. So a slower player who already had three friend visits still gets to read
- * "First money" and "Word gets around" instead of jumping from 8/11 to 11/11. (Feeding / placing decor before those
+ * "Word gets around" instead of jumping from 8/11 to 11/11. ("A visitor!" is the one exception, chunk 23: a friend's
+ * tip during an earlier step is its first money, and it is done as it begins.) (Feeding / placing decor before those
  * steps still counts — the player did the thing; only passive accumulation must happen during the step.) While a
  * step waits on friends, they drop by sooner (see TUTORIAL_FRIEND_GAP_H in src/sim/facility/visitors.ts).
  */
@@ -186,7 +187,10 @@ function chainFor(f: StarterFlavour): TutorialStepDef[] {
     { id: 'water', title: f.water[0], body: f.water[1], objective: { type: 'flag', anyOf: ['read_water', 'read_param:temp', 'read_param:salinity', 'read_param:ammonia', 'opened_water'], fallbackHours: 16 }, hintTarget: 'tank-card-toggle', done: 'The water is in good shape.' },
     { id: 'habitat', title: f.habitat[0], body: f.habitat[1], objective: { type: 'any', of: [{ type: 'flag', anyOf: ['decor_placed'] }, { type: 'counter', key: 'decor_placed', min: 1 }] }, hintTarget: 'dock-build', done: 'A better home.', reward: { mastery: { track: 'aquascaping', xp: 15 } } },
     { id: 'observe', title: f.observe[0], body: f.observe[1], objective: { type: 'flag', anyOf: f.observe[2], fallbackHours: 5, minHours: 1 }, hintTarget: 'scene', done: 'You’re learning {name}’s habits.' },
-    { id: 'first_money', title: 'A visitor!', body: 'A friend has heard about {name} and wants to visit. Keep the water healthy and they may leave a tip.', objective: { type: 'any', of: [{ type: 'counter', key: 'friend_visits', min: 1, relative: true }, { type: 'counter', key: 'sales', min: 1, relative: true }] }, hintTarget: 'hud-money', done: 'Your first money from the hobby!', reward: { foods: f.food } },
+    // chunk 23 (ADR-0059, B-234 m): a friend who tipped during an earlier step counts (tips_total, never relative: the
+    // step is done as it begins, with its line, "Your first money from the hobby!"); the other steps still count only
+    // what happens during them
+    { id: 'first_money', title: 'A visitor!', body: 'A friend has heard about {name} and wants to visit. Keep the water healthy and they may leave a tip.', objective: { type: 'any', of: [{ type: 'counter', key: 'friend_visits', min: 1, relative: true }, { type: 'counter', key: 'sales', min: 1, relative: true }, { type: 'counter', key: 'tips_total', min: 1 }] }, hintTarget: 'hud-money', done: 'Your first money from the hobby!', reward: { foods: f.food } },
     { id: 'market', title: 'The market', body: 'Open the Market to browse captive-bred stock and see what buyers pay for well-kept animals.', objective: { type: 'flag', anyOf: ['opened_market'], fallbackHours: 24 }, hintTarget: 'dock-market', done: 'You can now list animals for sale.', reward: { unlocks: ['market_listings'] } },
     { id: 'first_goal', title: 'Word gets around', body: 'Keep {name}’s tank looking lovely and the water healthy while two more friends drop by. (Once you have animals to spare, a small sale in the Market counts too.)', objective: { type: 'any', of: [{ type: 'counter', key: 'friend_visits', min: 2, relative: true, label: 'more friend visits' }, { type: 'counter', key: 'sales', min: 1, relative: true, label: 'sale' }] }, hintTarget: 'hud-money', done: 'Word is getting around.', reward: { money: 40, reputation: 3 } },
     // audit 2026-11-17 (A3): nursery tanks are a tank's purpose, set in Tanks (its button opened Build › Tanks); the
