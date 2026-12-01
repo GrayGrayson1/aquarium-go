@@ -30,7 +30,7 @@ below." now counts problems, not lines.
 
 | Where | Old | New |
 |---|---|---|
-| Tank bar, the ⇕ button beside the name (two tanks or more): tooltip | — | "All tanks" |
+| Tank bar, the ⌄ button beside the name (two tanks or more; on a phone at the right end of the name’s row): tooltip | — | "All tanks" |
 | Its screen-reader name | — | "All tanks ({n})" |
 | The picker's title | — | "Your tanks · {n}" |
 | Its close button (screen reader) | — | "Close the list of tanks" |
