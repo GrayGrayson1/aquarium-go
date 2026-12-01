@@ -36,6 +36,9 @@ import { OfferTemperament } from './OfferTemperament';
 import { OfferDiet } from './OfferDiet'; // Audit 2026-11-17 (D5)
 import { SLIGHTLY_SMALL_TANK } from '@/sim/life/growth'; // Audit 2026-11-17 (D4)
 import { capitalPlural } from './offerWords'; // Audit 2026-11-17 (D21)
+import { cardVerdicts, type CardVerdict } from './cardVerdict'; // chunk 23 (O2)
+import { VerdictBadge } from '@/ui/common/CompatView'; // chunk 23 (O2)
+import { VERDICT_LABEL as SHORT_VERDICT } from '@/ui/common/format'; // chunk 23 (O2): the short labels
 import { Chip, Card, EmptyState, Callout, SectionHead, Checkbox } from '../common/parts';
 import { CreaturePortrait } from '../common/Portrait';
 import { CompatPreview } from '../common/CompatPreview';
@@ -89,6 +92,8 @@ export function ShopTab({ g, offerId, setOfferId }: { g: GameState; offerId: str
   const inStock = g.market.stock.filter((o) => !!speciesOf(o.speciesId));
   const stock = sortOffers(inStock.filter((o) => offerMatches(g, o, filters) && offerSearchMatches(o, q, g.clock.hour)), sort);
   const lab = geneticsRevealLevel(g, {}) >= 1;
+  // chunk 23 (O2) — each card's verdict, as the offer's page shows it for the best of the player's tanks (cached)
+  const verdicts = safe(() => cardVerdicts(g, stock), new Map<string, CardVerdict | null>());
   const clear = () => {
     useShopFilters.getState().clearFilters();
     useShopSearch.setState({ q: '' }); // chunk 19 (QOL-003)
@@ -168,7 +173,7 @@ export function ShopTab({ g, offerId, setOfferId }: { g: GameState; offerId: str
         <div className="pn-grid pn-grid--2 pn-grid--auto-wide ag-offergrid">
           {/* lane:genetics — a Prismatic offer leads the shelf (stable: shop order is otherwise untouched); chunk 19: or the chosen sort */}
           {stock.map((o) => (
-            <OfferCard key={o.id} g={g} offer={o} index={g.market.stock.indexOf(o)} onOpen={() => setOfferId(o.id)} tanks={tanks} />
+            <OfferCard key={o.id} g={g} offer={o} index={g.market.stock.indexOf(o)} onOpen={() => setOfferId(o.id)} tanks={tanks} verdict={verdicts.get(o.id) ?? null} />
           ))}
         </div>
       )}
@@ -273,7 +278,7 @@ function NewGeneChips({ sp, c }: { sp: SpeciesDefinition; c: Creature }) {
   );
 }
 
-function OfferCard({ g, offer, index, onOpen, tanks }: { g: GameState; offer: ShopOffer; index: number; onOpen: () => void; tanks: Tank[] }) {
+function OfferCard({ g, offer, index, onOpen, tanks, verdict }: { g: GameState; offer: ShopOffer; index: number; onOpen: () => void; tanks: Tank[]; verdict: CardVerdict | null }) {
   const sp = speciesOf(offer.speciesId);
   const lead = offer.creatures[0];
   const fits = tanks.some((t) => !!sp && fitsEnvironment(sp, t.environment)); // lane:brackish
@@ -294,7 +299,7 @@ function OfferCard({ g, offer, index, onOpen, tanks }: { g: GameState; offer: Sh
   // the notes under the price, as they read on the card (B-178: status in the card's name)
   const status = [!fits && sp ? `Needs a ${ENV_LABEL[sp.environment].toLowerCase()} tank` : '', fits && !affordable ? short : '', locked ? 'Locked' : ''].filter(Boolean).join(', ');
   return (
-    <Card className={clsx('pn-offer', 'ag-offercard', shimmer && 'ag-prismatic-card')} onClick={onOpen} testId={`shop-offer-${index}`} label={`${shimmer ? 'Prismatic ' : ''}${title}, ${formatMoney(offer.price)}${status ? `, ${status}` : ''}`}>
+    <Card className={clsx('pn-offer', 'ag-offercard', shimmer && 'ag-prismatic-card')} onClick={onOpen} testId={`shop-offer-${index}`} label={`${shimmer ? 'Prismatic ' : ''}${title}, ${formatMoney(offer.price)}${verdict ? `, ${SHORT_VERDICT[verdict.verdict]} in ${verdict.tankName}` : ''}${status ? `, ${status}` : ''}`}>
       <div className="pn-offer__top">
         {face ? <CreaturePortrait creature={face} size={68} alt={face.name} /> : null}
         <div className="pn-grow">
@@ -310,6 +315,12 @@ function OfferCard({ g, offer, index, onOpen, tanks }: { g: GameState; offer: Sh
         </div>
       </div>
       <div className="pn-chips">
+        {verdict && (
+          // chunk 23 (O2) — the offer page's verdict for the best of the player's tanks: a word, an icon and a colour
+          <span className="ag-cardfit" title={`${SHORT_VERDICT[verdict.verdict]} in ${verdict.tankName}`}>
+            <VerdictBadge verdict={verdict.verdict} size="sm" testId={`shop-offer-${index}-verdict`} />
+          </span>
+        )}
         {shimmer && <PrismaticBadge />}
         {sp && lead && <StrainChips sp={sp} c={lead} />}
         {sp && lead && <NewGeneChips sp={sp} c={lead} />}
