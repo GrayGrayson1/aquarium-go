@@ -319,9 +319,9 @@ function emptyAction(g: GameState, money: number, member: NextContext['member'])
 
 // ───────────────────────────── expiring (rule 6) ─────────────────────────────
 
-function expiringActions(g: GameState, spare: number): Ranked[] {
+function expiringActions(g: GameState, spare: number, young: readonly Ranked[]): Ranked[] {
   // young dying now come first (chunk 23, O1: their sub is below the bids')
-  const out: Ranked[] = youngActions(g).filter((y) => y.rule === 'expiring');
+  const out: Ranked[] = young.filter((y) => y.rule === 'expiring');
   const now = g.clock.hour;
   // bids waiting for an answer on the player's listings (bidsAwaiting's count)
   let bids = 0;
@@ -404,12 +404,12 @@ const ROOM_YOUNG = /^(?:No room in|Room for only)\b/;
 function youngActions(g: GameState): Ranked[] {
   const urgent: Ranked[] = [];
   const later: Ranked[] = [];
+  const clutches = Object.values(g.clutches ?? {}).filter((c) => !c.infertile);
+  if (!clutches.length) return [];
   for (const id of g.tankOrder) {
     const tank = g.tanks[id];
     if (!tank) continue;
-    const here = Object.values(g.clutches ?? {})
-      .filter((c) => c.tankId === id && !c.infertile)
-      .sort((a, b) => byKey(a.id, b.id));
+    const here = clutches.filter((c) => c.tankId === id).sort((a, b) => byKey(a.id, b.id));
     for (const cl of here) {
       const st = attempt(() => clutchStatus(g, cl.id), null);
       if (!st?.warnings.length) continue;
@@ -425,7 +425,7 @@ function youngActions(g: GameState): Ranked[] {
 
 // ───────────────────────────── ready to collect or decide (rule 7) ─────────────────────────────
 
-function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
+function readyActions(g: GameState, member: NextContext['member'], young: readonly Ranked[]): Ranked[] {
   const out: Ranked[] = [];
   let sub = 0;
   // quest rewards to claim (Research › Quests: the dock's dot says the same)
@@ -466,7 +466,7 @@ function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
       sub: sub++,
     });
   // young that need a hand in time (no room to grow): the clutch card's other warnings (rule 6 has the dying ones)
-  for (const y of youngActions(g)) if (y.rule === 'ready') out.push({ ...y, sub: sub++ });
+  for (const y of young) if (y.rule === 'ready') out.push({ ...y, sub: sub++ });
   // a shared shop: money requests this player may answer
   if (member) {
     const asks = attempt(() => asksFor(g, member), []);
@@ -580,7 +580,9 @@ export function nextBestActions(g: GameState | null | undefined, ctx: NextContex
   } else {
     if (empty) all.push(empty);
     const spare = money * OPTIONAL_SHARE;
-    all.push(...expiringActions(g, spare), ...readyActions(g, member), ...unlockActions(g, spare));
+    // (the clutches are looked at once, for both rules: chunk 23 review 1, finding 7)
+    const young = youngActions(g);
+    all.push(...expiringActions(g, spare, young), ...readyActions(g, member, young), ...unlockActions(g, spare));
     const q = questAction(g);
     if (q) all.push(q);
     all.push({ ...COLLECT_ACTION, sub: 0 });
