@@ -1,7 +1,7 @@
 /**
  * Top bar: shop + clock, speed, money (animated delta), reputation, alerts. OWNER: lane "ui-shell".
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import { Pause, Play, FastForward, ChevronsRight, Star, Bell, Sun, Moon, Settings, Hand, Search } from 'lucide-react';
@@ -14,7 +14,9 @@ import { formatMoney, Segmented } from '../kit';
 import { formatRep } from '../common/format';
 import { wholeMoney } from '../common/moneyShort'; // audit 2026-11-17 (F11)
 import { useShell } from '../common/shellStore';
-import { AlertsPopover, useAlertCount } from './AlertsPopover';
+import { useAlertCount } from './alertsCommon'; // chunk 23 (fit): the drawer itself is its own chunk (below)
+import { ErrorBoundary } from '../common/ErrorBoundary';
+import { retryingImport } from '../common/lazyRetry';
 import { AttnDot } from './AttnDot'; // lane:notify
 import { unreadNews } from '../common/notify'; // lane:notify
 import { DevToggle } from '../dev/DevToggle'; // lane:perf — keeps DevPanel out of the main chunk
@@ -238,6 +240,29 @@ function ReputationPill() {
   );
 }
 
+/**
+ * chunk 23 (fit) — the bell's drawer (./AlertsPopover.tsx) is its own chunk: the main chunk was over its 4,000 kB limit
+ * (vite.config.ts), and the drawer opens only on a press (the bell, or a toast's "log" link): no address lands on it.
+ * It is fetched when the pointer or the focus reaches the bell, when it opens, or a few seconds after the bar is up, as
+ * "What next?" is. A load that fails closes the drawer again (the bell as it was, no new words) and the next press
+ * fetches the file again (a fresh lazy component: React keeps a failed one's error for good; ../common/lazyRetry.ts).
+ */
+type AlertsModule = typeof import('./AlertsPopover');
+const loadAlerts = retryingImport<AlertsModule>(() => import('./AlertsPopover'), /\/AlertsPopover[^/]*$/);
+const lazyAlerts = () => lazy(() => loadAlerts().then((m) => ({ default: m.AlertsPopover })));
+let AlertsPopover = lazyAlerts();
+const prefetchAlerts = () => void loadAlerts().catch(() => undefined);
+/** How long after the bar is up the drawer's chunk is fetched anyway. */
+const ALERTS_IDLE_MS = 4000;
+/** The drawer's file didn't arrive (or the drawer broke): close it, and let the next press start over. */
+function AlertsFailed() {
+  useEffect(() => {
+    AlertsPopover = lazyAlerts();
+    if (useShell.getState().popover === 'alerts') useShell.getState().set({ popover: null });
+  }, []);
+  return null;
+}
+
 function AlertsButton() {
   const tanks = useAlertCount();
   // lane:automation (chunk 5, DESIGN-S3D §5.4) — Problems join the bell: red when anything needs you, amber when worth
@@ -249,6 +274,10 @@ function AlertsButton() {
   const [ops, opsLabel] = opsKey.split('|');
   const count = { ...tanks, danger: tanks.danger + (ops === 'danger' ? 1 : 0), watch: tanks.watch + (ops === 'watch' ? 1 : 0), total: tanks.total + (ops ? 1 : 0) };
   const open = useShell((s) => s.popover === 'alerts');
+  useEffect(() => {
+    const t = window.setTimeout(prefetchAlerts, ALERTS_IDLE_MS);
+    return () => window.clearTimeout(t);
+  }, []);
   // lane:notify — the number is unread news (toasted events and every warning since the last read / clear); its colour
   // is the worst of the tanks and that news. Tanks needing a look with nothing unread: a plain amber / red dot. The
   // bell itself stays tinted by the tanks (live — it clears when they are fixed).
@@ -276,6 +305,8 @@ function AlertsButton() {
           sfx(open ? 'close' : 'open');
           useShell.getState().togglePopover('alerts');
         }}
+        onPointerEnter={prefetchAlerts}
+        onFocus={prefetchAlerts}
       >
         <Bell size={16} aria-hidden />
         {news > 0 && !open ? (
@@ -286,7 +317,11 @@ function AlertsButton() {
           <AttnDot level={count.danger > 0 ? 'danger' : 'watch'} className="ag-alerts-btn__attn" testId="hud-alerts-dot" />
         ) : null}
       </button>
-      <AnimatePresence>{open && <AlertsPopover />}</AnimatePresence>
+      <ErrorBoundary name="alerts" resetKey={open} fallback={open ? <AlertsFailed /> : null}>
+        <Suspense fallback={null}>
+          <AnimatePresence>{open && <AlertsPopover key="alerts" />}</AnimatePresence>
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

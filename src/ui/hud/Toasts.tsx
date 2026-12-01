@@ -24,7 +24,7 @@ import { useUI, type Toast } from '@/state/ui';
 import { useSettings } from '@/state/settings';
 import { sfx } from '@/audio/sfx';
 import { EventIcon, type AnyKind } from './eventIcons';
-import { focusTank } from './AlertsPopover';
+import { focusTank } from './alertsCommon'; // chunk 23 (fit): the bell's drawer is its own chunk
 import { useShell } from '../common/shellStore';
 import { MOBILE_QUERY, SHORT_LANDSCAPE_QUERY, safe, useMedia } from '../common/safe';
 import { tutorialChain } from '@/data/quests';
