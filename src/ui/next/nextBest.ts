@@ -14,10 +14,14 @@
  *  2. guide    The first-hour guide's current step while it runs and its card is shown: with Settings › Guide hints
  *              off the rest of the UI treats the guide as not running (the panels' aside rule, the toasts), and so
  *              does this (chunk 21 review S4). It does what the guide card's own button does (`showMe`, or the
- *              Market when no animal is left to show). While the guide runs only rules 1 to 4 are listed, so nothing
- *              pulls the player away from it; rule 3's "Open the Market" is left out when the guide's step already
- *              goes there (its way to money stays), and
- *              rule 4 when the step is itself a feeding step (each would be the same thing twice). [one]
+ *              Market when no animal is left to show), and says what the card says. On a step that waits (chunk 23,
+ *              B-234 a) that is `guideWait`'s line, and when the line names a fix (an animal in trouble, a tank
+ *              friends won't visit) the card's button is that fix (`waitFix`: "Feed", "Buy food", "Water change"…),
+ *              so this row's is too (as a way to money when it buys what the player can't pay for, as rules 1 and 4
+ *              do). While the guide runs only rules 1 to 4 are listed, so nothing pulls the player away from it;
+ *              rule 3's "Open the Market" is left out when the guide's step already goes there (its way to money
+ *              stays), and rule 4 when the step is itself a feeding step, or a hungry tank's row does just what the
+ *              guide's fix does (each would be the same thing twice). [one]
  *  3. empty    An empty aquarium (chunk 21 review S2): no tank at all → Build › Tanks, in the tank bar's words ("No
  *              tank · Buy one"); tanks but no animal in them → the Market, in the guide's words ("Friends come to see
  *              your animals…", "Open the Market"). Either becomes the way to money when even the cheapest tank, or
@@ -60,7 +64,8 @@ import type { Route } from '../nav/routes';
 import { fixForAttention, type FixLink, type FixTo } from '../common/fixLinks';
 import { tankAttention, unseenShowResults, type AttentionItem } from '../common/notify';
 import { TANK_STATUS_WORD } from '../common/tankStatus';
-import { currentCoachStep, friendWait } from '../tutorial/guideText';
+import { currentCoachStep, guideWait } from '../tutorial/guideText';
+import { waitFix } from '../tutorial/guideFix'; // chunk 23 (fit)
 import { opsSnapshot } from '../common/ops';
 import { issueViews, whenText } from '../panels/operations/issues';
 import { visiblyRare } from '../panels/market/offerGenetics';
@@ -259,19 +264,28 @@ export function guideShowMe(step: { id: string; hintTarget: string; body: string
   return step.id === 'observe' && target === 'scene' ? 'follow-starter' : target;
 }
 
-function guideAction(g: GameState, ctx: NextContext): Ranked | null {
+function guideAction(g: GameState, ctx: NextContext, money: number, member: NextContext['member']): Ranked | null {
   if (ctx.hints === false) return null; // (Guide hints off: the guide is out of sight, so it isn't "running" here)
   const cur = attempt(() => currentCoachStep(g, !!ctx.fine), null);
   if (!cur) return null;
-  const wait = attempt(() => friendWait(g, cur.step.id), null);
+  // the card's own line and button on a step that waits (TutorialCoach: `guideWait`, then `waitFix`)
+  const wait = attempt(() => guideWait(g, cur.step.id), null);
+  const fix = attempt(() => waitFix(g, wait), null);
   const where = `Guide · ${cur.shownIndex + 1} of ${cur.shownTotal}`;
+  const base = { key: `guide:${cur.step.id}`, rule: 'guide' as const, where, title: cur.title, sub: 0 };
   // (the card's own way forward when no animal is left to show: the Market)
-  const to: NextTo = wait?.action === 'market' ? { kind: 'route', route: { kind: 'panel', panel: 'market', tab: 'shop' } } : { kind: 'guide', action: guideShowMe(cur.step) };
-  return { key: `guide:${cur.step.id}`, rule: 'guide', where, title: cur.title, why: wait?.text ?? firstSentence(cur.body), to, sub: 0 };
+  if (wait?.action === 'market') return { ...base, why: wait.text, to: { kind: 'route', route: { kind: 'panel', panel: 'market', tab: 'shop' } } };
+  if (wait && fix) {
+    const poor = unaffordable(g, fix, money, member);
+    return { ...base, why: poor ? `${wait.text} ${poor.why}` : wait.text, to: poor ? poor.to : { kind: 'fix', to: fix.to } };
+  }
+  return { ...base, why: wait?.text ?? firstSentence(cur.body), to: { kind: 'guide', action: guideShowMe(cur.step) } };
 }
 
 /** Is the guide's step a feeding step (its button opens the food or Target feed)? */
 const feedingStep = (a: NextAction): boolean => a.to.kind === 'guide' && (a.to.action === 'tool-feed' || a.to.action === 'tool-target-feed');
+/** Do two actions go to the same place (the guide's fix and a tank's row for the same tank)? */
+const sameTo = (a: NextAction, b: NextAction): boolean => JSON.stringify(a.to) === JSON.stringify(b.to);
 
 // ───────────────────────────── an empty aquarium (rule 3) ─────────────────────────────
 
@@ -554,15 +568,15 @@ export function nextBestActions(g: GameState | null | undefined, ctx: NextContex
   const money = spendable(g, member);
   const all: Ranked[] = [...tankActions(g, money, member)];
   const empty = emptyAction(g, money, member);
-  const guide = guideAction(g, ctx);
+  const guide = guideAction(g, ctx, money, member);
   let list: Ranked[];
   if (guide) {
     all.push(guide);
     // (the guide's own way to the Market when no animal is left to show is the same thing as rule 3's "Open the
     // Market"; but not as its way to money, when no animal is affordable: that one is still listed)
-    const sameAsGuide = empty?.key === 'empty:animals' && guide.to.kind === 'route' && empty.to.kind === 'route' && empty.to.route.kind === 'panel' && empty.to.route.panel === 'market';
+    const sameAsGuide = empty?.key === 'empty:animals' && guide.to.kind === 'route' && guide.to.route.kind === 'panel' && guide.to.route.panel === 'market' && empty.to.kind === 'route' && empty.to.route.kind === 'panel' && empty.to.route.panel === 'market';
     if (empty && !sameAsGuide) all.push(empty);
-    list = all.filter((a) => WITH_GUIDE.has(a.rule) && !(a.rule === 'hungry' && feedingStep(guide)));
+    list = all.filter((a) => WITH_GUIDE.has(a.rule) && !(a.rule === 'hungry' && (feedingStep(guide) || sameTo(a, guide))));
   } else {
     if (empty) all.push(empty);
     const spare = money * OPTIONAL_SHARE;
