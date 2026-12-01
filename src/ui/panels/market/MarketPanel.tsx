@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { Store } from 'lucide-react';
+import { Store, Wallet } from 'lucide-react';
 import type { ListingKind } from '@/types';
 import { formatMoney } from '@/ui/kit';
 import { useUI } from '@/state/ui';
@@ -25,6 +25,9 @@ import { CreateListing, type WizardSeed } from './CreateListing';
 import { TrendsTab } from './Trends';
 import { NOT_FOUND, useNavSub, useNavTab } from '@/ui/nav/router'; // lane:ui-shell (chunk 1); audit B21: NOT_FOUND
 import { wholeMoney } from '@/ui/common/moneyShort'; // audit 2026-11-17 (F11)
+import { useMemberSpend } from './spendLimit'; // chunk 23 (B-234 d)
+import { openSharedMoney } from '@/ui/shared/SharedMenu'; // chunk 23 (B-234 d)
+import { SHARED_WORDS } from '@/ui/shared/words'; // chunk 23 (B-234 d)
 
 export type MarketTab = 'shop' | 'supplies' | 'listings' | 'trends';
 const MARKET_TABS: readonly MarketTab[] = ['shop', 'supplies', 'listings', 'trends'];
@@ -49,6 +52,7 @@ export function MarketPanel() {
   };
   const [focusListing, setFocusListing] = useState<string | null>(null);
   const [focusFood, setFocusFood] = useState<{ id: string; n: number } | null>(null);
+  const limit = useMemberSpend(g); // chunk 23 (B-234 d, C-5): a shared shop's member with a limit
   /** lane:ui-shell (B-115) — a section switch closes whatever was open in the old one (an offer, a focused row, the wizard). */
   const switchTab = (t: MarketTab) => {
     setTab(t);
@@ -114,7 +118,9 @@ export function MarketPanel() {
   const openBids = active.reduce((a, l) => a + l.bids.filter((b) => b.status === 'open').length, 0);
   const stock = g.market.stock.length;
 
-  const subtitle = wizard ? 'Create a listing' : `${wholeMoney(g.finance.money) /* audit 2026-11-17 (F11) */} available · ${stock} offer${stock === 1 ? '' : 's'} in stock${active.length ? ` · ${active.length} active listing${active.length === 1 ? '' : 's'}` : ''}`;
+  // chunk 23 (B-234 d, C-5) — a shared shop's member who can't spend the whole pool sees what they can spend of it
+  const funds = `${wholeMoney(g.finance.money) /* audit 2026-11-17 (F11) */} ${limit === null ? 'available' : 'in the pool'}`;
+  const subtitle = wizard ? 'Create a listing' : `${funds} · ${stock} offer${stock === 1 ? '' : 's'} in stock${active.length ? ` · ${active.length} active listing${active.length === 1 ? '' : 's'}` : ''}`;
 
   return (
     <PanelLayout
@@ -150,6 +156,15 @@ export function MarketPanel() {
         )
       }
     >
+      {!wizard && limit !== null && (
+        // chunk 23 (B-234 d, C-5) — what this member can spend, on every tab (a phone hides the subtitle), with the way to ask
+        <p className="pn-small pn-muted pn-canspend" data-testid="market-can-spend">
+          <Wallet size={13} aria-hidden /> You can spend <b className="pn-dim">{wholeMoney(limit)}</b> of the pool’s {wholeMoney(g.finance.money)}.{' '}
+          <button type="button" className="pn-inline-link" data-testid="market-ask-money" onClick={openSharedMoney}>
+            {SHARED_WORDS.askForMoney}
+          </button>
+        </p>
+      )}
       {wizard ? (
         <CreateListing
           key={wizardKey}

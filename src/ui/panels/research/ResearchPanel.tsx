@@ -533,19 +533,27 @@ export const boardFullOfRewards = (quests: readonly QuestView[]): boolean => que
  * in, rather than nine toasts and nine fanfares. One success alone keeps its own words.
  */
 // Review (chunk 22): in a shared shop the results come back with the next step, and the button stays up until then: a
-// second tap would send every claim again (each answered "Already claimed."). One round at a time; the timer frees it
-// if a result never comes (a dropped connection).
+// second tap would send every claim again (each answered "Already claimed."). One round at a time.
+// chunk 23 (B-234 o): the round ends when every claim has been answered, not after 5 s whatever came back (a slow step
+// let a second tap through). Every command is answered (src/ui/shared/dispatch.ts: by its step, a refusal, a dropped
+// connection, a fresh snapshot or leaving the shop), so CLAIM_ALL_NET is only a last resort against a lost answer.
+export const CLAIM_ALL_NET_MS = 60_000;
 let claimingAll = false;
-function claimAll(ids: readonly string[]): void {
+/** The round under way (a late answer to a round the net already ended frees nothing). */
+let claimRound = 0;
+/** Is a "Claim all" round waiting for its answers? (tests) */
+export const claimAllBusy = (): boolean => claimingAll;
+export function claimAll(ids: readonly string[], send: typeof act = act): void {
   if (claimingAll || ids.length === 0) return;
   claimingAll = true;
-  const free = window.setTimeout(() => { claimingAll = false; }, 5000);
+  const round = ++claimRound;
+  const net = window.setTimeout(() => { if (round === claimRound) claimingAll = false; }, CLAIM_ALL_NET_MS);
   let settled = 0;
   const got: string[] = [];
   const done = () => {
     if (++settled < ids.length) return;
-    claimingAll = false;
-    window.clearTimeout(free);
+    if (round === claimRound) claimingAll = false;
+    window.clearTimeout(net);
     if (got.length === 0) return;
     sfx('celebrate');
     if (got.length === 1) useUI.getState().toast(got[0], 'celebrate');
@@ -555,7 +563,7 @@ function claimAll(ids: readonly string[]): void {
       });
   };
   for (const id of ids)
-    act({ k: 'claimQuest', quest: id }, {
+    send({ k: 'claimQuest', quest: id }, {
       sound: null,
       quiet: true,
       after: (r) => {

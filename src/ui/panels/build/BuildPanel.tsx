@@ -844,13 +844,13 @@ const EQUIP_ICON: Record<string, typeof Power> = {
   lid: Box,
 };
 
-function EquipIcon({ kind }: { kind?: string }) {
+export function EquipIcon({ kind }: { kind?: string }) {
   const I = (kind && EQUIP_ICON[kind]) || Power;
   return <I size={16} aria-hidden />;
 }
 
 /** chunk 19 (QOL-003) — the Equipment list's kind chips (drafted words, ADR-0055 decision 8). */
-const EQUIP_CHIP: Record<EquipmentKind, string> = {
+export const EQUIP_CHIP: Record<EquipmentKind, string> = {
   filter: 'Filters',
   heater: 'Heaters',
   chiller: 'Chillers',

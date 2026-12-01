@@ -444,7 +444,8 @@ test.describe('A shared shop: a member on a phone (390×844, touch)', () => {
 
     await test.step('G-7: the phone pill says it is shared, and fits the top bar at 390 and 360 px', async () => {
       // (no shop or club name fits beside the speed buttons: a short tag, the name in the pill's label)
-      await expect(tid(ben, 'shared-pill-tag')).toHaveText('Shared');
+      // (chunk 23, O3: the owner put the count back beside it, "Shared · 2": Ola and Ben)
+      await expect(tid(ben, 'shared-pill-tag')).toHaveText('Shared · 2');
       await expect(tid(ben, 'shared-strip')).toHaveAttribute('aria-label', new RegExp(`^Shared shop: ${shop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\. `));
       for (const width of [390, 360]) {
         await ben.setViewportSize({ width, height: 844 });
