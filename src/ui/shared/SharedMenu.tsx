@@ -40,6 +40,11 @@ export const hereCount = (n: number): string => `${n} here`;
  * the shop's name and who's here stay in the pill's label, and the dropdown's "Shared · {shop} · Here: …".
  */
 export const SHARED_TAG = 'Shared';
+/**
+ * chunk 23 (ADR-0059 O3, the owner: "'Shared' and the count") — the phone pill's first line with how many are here,
+ * "Shared · 2"; the names stay in the dropdown.
+ */
+export const sharedTag = (here: number): string => `${SHARED_TAG} · ${here}`;
 
 /**
  * chunk 22 (ADR-0058, G-8) — whether the Shop money sheet is open: the dropdown's Money button opens it, and so does
@@ -79,10 +84,11 @@ export function SharedPill({ compact }: { compact?: boolean }) {
         }}
       >
         {compact ? (
-          // phones: two short lines, so the speed buttons keep their room ("Shared ▾" over the time; chunk 22, G-7)
+          // phones: two short lines, so the speed buttons keep their room ("Shared · 2 ▾" over the time; chunk 22, G-7;
+          // the count back beside it, chunk 23, O3)
           <>
             <span className="ag-shared-pill__here ag-shared-pill__tag" data-testid="shared-pill-tag">
-              {SHARED_TAG}
+              {sharedTag(here)}
               <ChevronDown size={11} aria-hidden className="ag-shared-pill__chev" />
             </span>
             {/* audit B15 review: phones hide the speed's "Paused", so the time line says it while the shop is paused, as
