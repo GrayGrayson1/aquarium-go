@@ -407,6 +407,15 @@ function BidRow({ g, l, b, buyer }: { g: GameState; l: Listing; b: Bid; buyer?: 
     const id = window.setInterval(() => edit({ k: 'holdBid', listing: l.id, bid: b.id }), 15_000);
     return () => window.clearInterval(id);
   }, [countering, l.id, b.id, speed]);
+  // chunk 23 (B-234 l, finding B-1) — the form opens where the bid was: on a phone held sideways its Send landed under
+  // the tab bar (the body scrolls under it). Opening it brings Send into view, clear of the tab bar (its scroll margin,
+  // panels.css), and the amount above it as far as the screen allows.
+  const sendRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!countering) return;
+    const t = window.setTimeout(() => sendRow.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+    return () => window.clearTimeout(t);
+  }, [countering]);
   const cap = l.buyNow && l.buyNow > 0 ? l.buyNow : Math.max(l.reserve, l.snapshot.valuation) * 1.25;
   // lane:fix-integrate-ui — the sim's suggestion (S03-03): a number most buyers of this kind can still say yes to
   const { amount: suggested, hint } = suggestCounter(l, b);
@@ -510,7 +519,7 @@ function BidRow({ g, l, b, buyer }: { g: GameState; l: Listing; b: Bid; buyer?: 
             </span>
             <CounterNotes starter={starter?.name} lastTank={l.kind === 'tank' && lastTank} buyer={name} serious={serious} />
           </div>
-          <div className="pn-row pn-gap-2">
+          <div className="pn-row pn-gap-2 pn-bid__send" ref={sendRow}>
             <Button size="sm" onClick={() => setCountering(false)}>
               Cancel
             </Button>
@@ -518,6 +527,7 @@ function BidRow({ g, l, b, buyer }: { g: GameState; l: Listing; b: Bid; buyer?: 
               size="sm"
               variant="primary"
               silent
+              data-testid="bid-counter-send"
               onClick={() => {
                 act({ k: 'counterBid', listing: l.id, bid: b.id, amount: Math.round(counter) }, { sound: 'bid', after: (r) => r?.ok && setCountering(false) });
               }}
