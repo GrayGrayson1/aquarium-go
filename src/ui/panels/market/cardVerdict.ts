@@ -6,17 +6,25 @@
  * the offer is opened; "Fits my tanks" keeps its meaning (water and tank size).
  *
  * The cost: a preview per card and tank is too slow to run on every render of a big shop (the panel refreshes several
- * times a second). `cardVerdicts` keeps each offer's answer while what it depends on is the same (the offer, the tanks
- * and who lives in them, their water class, size and temperature to the half degree, a VERDICT_HOURS stretch of
- * game time), so a shop is worked out again when a tank changes or every few game hours, not per frame. Pure over the state; node-safe.
+ * times a second). `cardVerdicts` keeps each offer's answer while what it depends on is the same.
+ *
+ * What it depends on (review 1 of chunk 23, finding 1: a key of the residents, the water and the temperature alone
+ * left the card on its old verdict after a lid, a decor piece, equipment or the pH changed, for as long as the game
+ * was paused): the offer's own animals and, for each of ITS suitable tanks only, a fingerprint of everything
+ * `previewAddition` reads of that tank. The fingerprint is built from the tank's compat context itself (`tankContext`:
+ * the lid, the habitat from the decor, flow and light from the equipment, pH, salinity, maturity, pods, algae, age,
+ * purpose, substrate, stinging pieces, clutches…) and its residents as compat members, rounded exactly as the compat
+ * engine's own cache rounds them (`signature` in `src/sim/compat/index.ts`), plus what that cache leaves to the tank
+ * size (dims, glass, space). Whenever the page could get a different answer, the card works its answer out again; a
+ * change in a tank that isn't one of an offer's suitable tanks leaves that offer alone (finding 6). Pure over the
+ * state; node-safe.
  */
 import type { CompatVerdict, GameState, ShopOffer, Tank } from '@/types';
 import { previewAddition } from '@/sim/compat';
+import { tankContext, tankMembers } from '@/sim/compat/context';
 import { fitsEnvironment } from '@/sim/compat/salinity';
+import { withResidentIndex } from '@/sim/residents';
 import { findSpecies } from '@/data/species';
-
-/** Game hours a verdict is kept for while nothing it reads changes (what else a preview reads drifts slowly). */
-export const VERDICT_HOURS = 4;
 
 /** The page's eager tile previews (Shop.tsx TILE_PREVIEWS): the first this many suitable tanks. */
 export const CARD_TANKS = 6;
@@ -58,53 +66,105 @@ export function offerCardVerdict(g: GameState, offer: ShopOffer): CardVerdict | 
   return best;
 }
 
-/** What a tank's verdicts depend on, as a key: its water, size, temperature (to 0.5 °C) and who lives there. */
-function tankKey(g: GameState, t: Tank, residents: Map<string, string[]>): string {
-  const temp = t.water?.tempC;
-  return `${t.id}:${t.environment}:${t.waterClass}:${t.tierId}:${typeof temp === 'number' && Number.isFinite(temp) ? Math.round(temp * 2) : '-'}:${(residents.get(t.id) ?? []).join('.')}`;
+const r1 = (v: number | undefined | null) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) : 'n');
+const r2 = (v: number | undefined | null) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 2) : 'n');
+
+/**
+ * What a preview reads of one tank, as a key: its compat context and its residents, rounded as the compat engine's
+ * cache rounds them (so the card recomputes whenever the page could see something else), plus the context the
+ * engine's cache key leaves to the tank's size and water (environment, tier, dims, glass, space).
+ */
+export function tankVerdictPrint(g: GameState, t: Tank): string {
+  const ctx = tankContext(g, t);
+  const h = ctx.habitat;
+  const c = [
+    t.id,
+    t.tierId,
+    ctx.environment,
+    ctx.waterClass,
+    ctx.gallons,
+    `${ctx.dimsIn.l}x${ctx.dimsIn.w}x${ctx.dimsIn.h}`,
+    ctx.purpose,
+    ctx.substrate.kind,
+    Math.round(ctx.substrate.depthCm),
+    r1(h.hides),
+    r1(h.cover),
+    r1(h.sightBreak),
+    r1(h.nitrateUptake),
+    h.hasHost ? 1 : 0,
+    ctx.corals,
+    ctx.anemones,
+    ctx.stinging ?? 0,
+    ctx.flowIndex ?? 'n',
+    ctx.lightLevel ?? 'n',
+    r2(ctx.expectedTempC),
+    ctx.salinitySG === null ? 'n' : Math.round(ctx.salinitySG * 1000),
+    r1(ctx.pH),
+    ctx.hasLid ? 1 : 0,
+    Math.min(60, Math.floor(ctx.ageDays)),
+    r1(ctx.bioMaturity),
+    r1(ctx.pods),
+    Math.round(ctx.algae / 5),
+    Math.round(ctx.spaceCapUnits),
+    Math.round(ctx.processCapUnits),
+    (ctx.clutchSpecies ?? []).slice().sort().join('+'),
+    ctx.glassMm ?? 0,
+    ctx.material ?? '',
+  ].join(':');
+  const m = tankMembers(g, t.id)
+    .map((x) => `${x.species.id}=${x.individuals.map((i) => `${i.id}/${i.sex[0]}/${i.adult ? 1 : 0}/${Math.round(i.sizeCm * 2)}`).join(',')}`)
+    .sort()
+    .join(';');
+  return `${c}#${m}`;
 }
 
-/** The whole shop's key part that every offer shares: the tanks and their residents, and the stretch of game time. */
-export function shopVerdictKey(g: GameState): string {
-  const residents = new Map<string, string[]>();
-  for (const c of Object.values(g.creatures)) {
-    if (!c.tankId || (c.status !== 'alive' && c.status !== 'listed')) continue;
-    const list = residents.get(c.tankId);
-    // (the size class matters to who eats whom: a whole centimetre is enough)
-    const tag = `${c.id}~${Math.round(c.sizeCm)}`;
-    if (list) list.push(tag);
-    else residents.set(c.tankId, [tag]);
-  }
-  for (const list of residents.values()) list.sort();
-  const tanks = g.tankOrder.map((id) => g.tanks[id]).filter((t): t is Tank => !!t);
-  return `${g.saveId ?? ''}|${Math.floor(g.clock.hour / VERDICT_HOURS)}|${tanks.map((t) => tankKey(g, t, residents)).join('|')}`;
+/** The offer's own animals, as the preview reads them (a group partly bought by a club member is a different offer). */
+function offerPrint(o: ShopOffer): string {
+  return `${o.speciesId}:${o.creatures.map((c) => `${c.id}/${c.sex ?? ''}/${c.lifeStage ?? ''}/${Math.round((c.sizeCm ?? 0) * 2)}`).join(',')}`;
 }
 
-/** A small cache: an offer's verdict for one shop key. */
+let unreadable = 0;
+
+/** A small cache: an offer's verdict for one key. */
 const cache = new Map<string, { key: string; v: CardVerdict | null }>();
 /** How many previews ran (tests read it to see the cache work). */
 export const cardVerdictStats = { runs: 0 };
 
 /**
- * Every listed offer's verdict, by offer id: from the cache when the shop's key and the offer are unchanged. Offers no
- * longer listed leave the cache.
+ * Every listed offer's verdict, by offer id: from the cache while the offer and its own suitable tanks read the same.
+ * Offers no longer listed leave the cache.
  */
 export function cardVerdicts(g: GameState, offers: readonly ShopOffer[]): Map<string, CardVerdict | null> {
-  const key = shopVerdictKey(g);
-  const out = new Map<string, CardVerdict | null>();
-  for (const o of offers) {
-    // (a group partly bought by a club member is a different offer to preview)
-    const k = `${key}#${o.creatures.map((c) => c.id).join(',')}`;
-    const hit = cache.get(o.id);
-    if (hit && hit.key === k) {
-      out.set(o.id, hit.v);
-      continue;
+  // (one residents index for the whole pass: each tank's context and members look its residents up several times)
+  return withResidentIndex(g, () => {
+    const prints = new Map<string, string>();
+    const printOf = (t: Tank): string => {
+      let p = prints.get(t.id);
+      if (p === undefined) {
+        try {
+          p = tankVerdictPrint(g, t);
+        } catch {
+          // (a tank the context can't read: never cached, so the card asks again next time)
+          p = `${t.id}:?${++unreadable}`;
+        }
+        prints.set(t.id, p);
+      }
+      return p;
+    };
+    const out = new Map<string, CardVerdict | null>();
+    for (const o of offers) {
+      const k = `${g.saveId ?? ''}|${offerPrint(o)}|${suitableTanks(g, o).map(printOf).join('|')}`;
+      const hit = cache.get(o.id);
+      if (hit && hit.key === k) {
+        out.set(o.id, hit.v);
+        continue;
+      }
+      cardVerdictStats.runs++;
+      const v = offerCardVerdict(g, o);
+      cache.set(o.id, { key: k, v });
+      out.set(o.id, v);
     }
-    cardVerdictStats.runs++;
-    const v = offerCardVerdict(g, o);
-    cache.set(o.id, { key: k, v });
-    out.set(o.id, v);
-  }
-  if (cache.size > offers.length * 2 + 32) for (const id of [...cache.keys()]) if (!out.has(id)) cache.delete(id);
-  return out;
+    if (cache.size > offers.length * 2 + 32) for (const id of [...cache.keys()]) if (!out.has(id)) cache.delete(id);
+    return out;
+  });
 }
