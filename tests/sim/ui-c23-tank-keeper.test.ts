@@ -12,6 +12,8 @@ import { buildScenario, presetById } from '@/dev/scenario';
 import { newGame } from '@/sim/newGame';
 import { keeperOf, staffCapacity, staffLoad, tankLoad } from '@/sim/staff';
 import { noKeeperWay } from '@/ui/cards/keeper';
+import { spendsFreely, tierRefusal } from '@/sim/pool';
+import type { Actor, Command } from '@/sim/commands';
 
 const scenario = (id: string): GameState => structuredClone(buildScenario(presetById(id)!.recipe, { fixtures: FIXTURES, now: 1_700_000_000_000 }).state);
 const tankNamed = (g: GameState, name: string) => Object.values(g.tanks).find((t) => t.name === name)!;
@@ -72,5 +74,25 @@ describe('B-22: the keeper line, and a tank with no keeper', () => {
     expect(noKeeperWay(g, tankNamed(g, 'Reef'))).toBeNull();
     const fresh = newGame({ starterId: 'betta', starterName: 'Ember', seed: 71 });
     expect(noKeeperWay(fresh, fresh.tanks[fresh.tankOrder[0]])).toBeNull();
+  });
+
+  it('a shared shop: a member who doesn’t spend freely isn’t offered "Hire one" (the pool refuses them hiring); "Assign one" still', () => {
+    const g = scenario('staffed-store');
+    g.pool = { ...(g.pool ?? {}), members: { m_asks: { name: 'Asks', tier: 'ask' }, m_free: { name: 'Free', tier: 'free' } } } as GameState['pool'];
+    const asks = { id: 'm_asks' };
+    expect(spendsFreely(g, asks)).toBe(false);
+    expect(tierRefusal(g, { k: 'hireStaff' } as Command, { id: 'm_asks' } as Actor)?.ok).toBe(false);
+    // an aquarist on the team: assigning isn't a running cost, so "Assign one" stays
+    const tank = tankNamed(g, 'Bettas');
+    unassign(g, tank.id);
+    expect(noKeeperWay(g, tank, asks)?.label).toBe('Assign one');
+    // no aquarist: no "Hire one" for them, but for the owner, a free spender and a solo game
+    g.staff!.roster = g.staff!.roster.filter((m) => m.role !== 'aquarist');
+    const reef = tankNamed(g, 'Reef');
+    expect(noKeeperWay(g, reef, asks)).toBeNull();
+    expect(noKeeperWay(g, reef, { id: 'm_asks', owner: true })?.label).toBe('Hire one');
+    expect(noKeeperWay(g, reef, { id: 'm_free' })?.label).toBe('Hire one');
+    expect(noKeeperWay(g, reef, null)?.label).toBe('Hire one');
+    expect(noKeeperWay(g, reef)?.label).toBe('Hire one');
   });
 });
