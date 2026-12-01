@@ -25,6 +25,7 @@ import { convertTempText } from '../common/format'; // Audit 2026-11-17 (J1)
 import { openPanel } from './Dock'; // Audit 2026-11-17 (G28 review)
 import { WhatNextButton } from '../next/WhatNext'; // chunk 21 (C)
 import { ErrorBoundary } from '../common/ErrorBoundary'; // chunk 23 (IDEAS 6)
+import { retryingImport } from '../common/lazyRetry'; // chunk 23 (review 1, finding 3)
 
 /** Go to this tank (the arrows, the [ and ] keys and the tank picker). */
 export function focusTank(id: string) {
@@ -45,11 +46,24 @@ export function cycleTank(dir: 1 | -1) {
 /**
  * chunk 23 (IDEAS 6, finding B-6) — the tank picker: every tank in a short list (./TankPicker.tsx, its own chunk: the
  * main chunk has almost no room). Fetched on the button's hover or focus, on a press, or a few seconds after the bar
- * is up with two tanks or more.
+ * is up with two tanks or more. As the bell's drawer does (./TopBar.tsx, review 1 finding 3): a load that fails closes
+ * the picker again (the ⌄ isn't left "on" over nothing) and the next press fetches the file again (a fresh lazy
+ * component: React keeps a failed one's error for good; ../common/lazyRetry.ts). Its rules are in hud.css: a retried
+ * import brings no stylesheet of its own.
  */
-const loadPicker = () => import('./TankPicker');
-const TankPicker = lazy(() => loadPicker().then((m) => ({ default: m.TankPicker })));
+type PickerModule = typeof import('./TankPicker');
+const loadPicker = retryingImport<PickerModule>(() => import('./TankPicker'), /\/TankPicker[^/]*$/);
+const lazyPicker = () => lazy(() => loadPicker().then((m) => ({ default: m.TankPicker })));
+let TankPicker = lazyPicker();
 const prefetchPicker = () => void loadPicker().catch(() => undefined);
+/** The picker's file didn't arrive (or the picker broke): close it, and let the next press start over. */
+function PickerFailed() {
+  useEffect(() => {
+    TankPicker = lazyPicker();
+    if (useShell.getState().popover === 'tanks') useShell.getState().set({ popover: null });
+  }, []);
+  return null;
+}
 export function toggleTankPicker() {
   const shell = useShell.getState();
   sfx(shell.popover === 'tanks' ? 'close' : 'open');
@@ -96,7 +110,7 @@ function TankPickPop() {
     if (!a || a === document.body || a.closest('.ag-tankpick')) document.querySelector<HTMLElement>('[data-testid="tank-pick"]')?.focus({ preventScroll: true });
   }, [open]);
   return open ? (
-    <ErrorBoundary name="tank-picker" resetKey={open} fallback={null}>
+    <ErrorBoundary name="tank-picker" resetKey={open} fallback={<PickerFailed />}>
       <Suspense fallback={null}>
         <TankPicker />
       </Suspense>

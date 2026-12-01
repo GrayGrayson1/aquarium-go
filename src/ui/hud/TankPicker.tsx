@@ -21,7 +21,6 @@ import { useShell } from '../common/shellStore';
 import { TANK_STATUS_WORD } from '../common/tankStatus';
 import { filterRows, pickRows, PICK_SEARCH_FROM, type PickRow } from './tankPickRows';
 import { focusTank } from './TankBar';
-import './tank-picker.css';
 
 const ICON = { good: CircleCheck, watch: TriangleAlert, danger: OctagonAlert } as const;
 
