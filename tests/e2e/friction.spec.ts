@@ -88,15 +88,20 @@ function suite(touch: boolean) {
     await expect(page.getByText('What would you like to sell?')).toBeVisible();
   });
 
-  test('A-4: Sell, Next, Skip to review, Confirm lists an animal with the suggested price and length', async ({ page }) => {
+  test('A-4: Sell, Skip to review, Confirm lists an animal with the suggested price and length', async ({ page }) => {
     await game(page);
     const id = await starterId(page);
     await page.evaluate((c) => { location.hash = `#/livestock/animal/${c}`; }, id);
     await expect(tid(page, 'creature-card')).toBeVisible();
     await press(tid(page, 'creature-card').getByRole('button', { name: 'Sell', exact: true }));
+    // chunk 23 (B-234 k): the animal is chosen, so the wizard opens on its price, with "Which animal?"'s warning about
+    // the first companion (the starter is the animal sold here); Back still reaches "Which animal?"
+    await expect(page.getByText('Set your price')).toBeVisible();
+    await expect(tid(page, 'listing-starter-note')).toContainText('was your very first companion');
+    const nav = page.locator('.pn-wizard__nav');
+    await press(nav.getByRole('button', { name: 'Back' }));
     await expect(page.getByText('Which animal?')).toBeVisible();
     await expect(tid(page, 'listing-skip-review')).toHaveCount(0); // not before a price is on the table
-    const nav = page.locator('.pn-wizard__nav');
     await press(nav.getByRole('button', { name: 'Next' }));
     await expect(page.getByText('Set your price')).toBeVisible();
     await press(tid(page, 'listing-skip-review'));
