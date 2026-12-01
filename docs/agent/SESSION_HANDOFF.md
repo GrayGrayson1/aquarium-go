@@ -11,7 +11,16 @@ it's used up.
   four of B-232 (a)'s guide cases, IDEAS 6 (a tank picker from the tank bar), and the answers: "What next?" puts
   dying young first, every shop card shows its verdict, the phone pill says "Shared · 2". Five Opus 5.5 builders
   (lanes guide, build, tank, market, misc), each in a worktree under `/Volumes/Dev/Projects/AquariumGo-wt/c23-*`,
-  merged into `next` (`3b304c0` to `7bd1730`).
+  merged into `next` (`3b304c0` to `7bd1730`). Then a sixth, **the fit lane** (`23ee547`, `9c4d16d`, merge
+  `7b7b8c4`): the merged main chunk was **4,004.81 kB, over the 4,000 kB limit**, until the bell's drawer became its
+  own chunk (`AlertsPopover.tsx`, loaded on demand with `lazyRetry.ts`; 3,929.38 kB); and "What next?"'s guide row
+  during a wait says the guide card's line and does its fix. Then **a review-fix round** (`fix/c23-rev`): the fresh
+  review (`/Volumes/Dev/Projects/AquariumGo-captain1/c23/review-1.md`) found one blocker, a shop card's verdict that
+  stayed stale after a tank change (lid, decor, pH…) and disagreed with the offer page (now keyed on each offer's own
+  tanks' compat context), and ten notes, fixed but for B-235 (i): screenshots to absolute paths in two specs, the
+  tank picker's failed load, What next's double clutch scan, `[` `]` in the picker's search, two e2e timing margins,
+  the two `focusTank`s, "Hire one" for a member who can't hire, and these docs (the free-spot start is on every
+  device, pinned by a computer case). PLAN.md chunk 23, "The fresh review", has each; the main chunk is 3,929.65 kB.
 - **The shared build hash changes:** `src/data/quests.ts` ("A visitor!" counts a tip from an earlier step). Nothing
   under `src/sim` or `src/types` changed; no save field, schema bump, command kind or dependency.
 - **Status:** built and merged on `next`. The four checks and the fresh review are the captain's (PLAN.md chunk 23,
@@ -37,8 +46,13 @@ it's used up.
   the throwaway config or count only the internal clone's run.
 - *One stub shop server per lane, stopped by its port:* `pkill -f "node dist-server/main.js"` stops every lane's;
   and running the shared cases many times hits the stub's join limit (restart it).
-- *Each lane's bundle figure is against the base:* five lanes each under 4,000 kB can add up past it; only the
-  merged build's figure counts.
+- *Each lane's bundle figure is against the base:* five lanes each under 4,000 kB can add up past it (they did:
+  4,004.81 kB); only the merged build's figure counts.
+- *A cache key must cover everything the cached call reads:* the shop cards' verdict key missed most of what the
+  compat preview reads and went stale while paused. Key on the callee's own inputs (here the compat context, rounded
+  as its own cache rounds) rather than a hand-picked few plus a time stretch.
+- *A lazy chunk with its own CSS can't use `retryingImport`:* a `?retry=n` import brings no stylesheet; keep such
+  rules in the main stylesheet (the tank picker's are in `hud.css`).
 
 ## Chunk 22 (Captain 1): the friction pass, released as 0.11.1
 

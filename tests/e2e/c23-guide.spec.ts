@@ -98,7 +98,6 @@ test.describe('The guide’s waiting steps (1440×900)', () => {
     await expect(page.locator('.ag-popover__title')).toHaveText('Feed the tank'); // the food picker, on Tester's tank
     await expect(tid(page, 'tutorial-hint')).toHaveText('Pick a food');
     await expect(fix).toHaveCount(0);
-    await page.screenshot({ path: '/Volumes/Dev/Projects/AquariumGo-captain1/c23/shots-guide/c3-desktop-feed.png' });
   });
 
   test('B-234 (o): opening Find anything calls off the guide’s put-away of the tank card', async ({ page }) => {
@@ -168,10 +167,8 @@ test.describe('The guide on a phone (390×844, touch)', () => {
     await aq(page, 'dev.setAllStats', { hunger: 96 });
     await expect.poll(() => speedOf(page), { timeout: 15_000 }).toBe(1);
     await expect(tid(page, 'coach-wait-fix')).toHaveText('Feed');
-    await page.screenshot({ path: '/Volumes/Dev/Projects/AquariumGo-captain1/c23/shots-guide/c3-phone-feed.png' });
     await tid(page, 'coach-wait-fix').tap();
     await expect(tid(page, 'tutorial-hint')).toHaveText('Pick a food');
-    await page.screenshot({ path: '/Volumes/Dev/Projects/AquariumGo-captain1/c23/shots-guide/c3-phone-picker.png' });
   });
 
   test('B-234 (o): a swipe that starts on a reading while the water step is still to do is use: the card stays', async ({ page }) => {

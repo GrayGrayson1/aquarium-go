@@ -15,7 +15,6 @@ import { aq, openApp, quickGame, tid } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const SIDEWAYS = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
-const SHOTS = '/Volumes/Dev/Projects/AquariumGo-captain1/c23/shots-market';
 
 /** Build a recipe (docs/SCENARIOS.md) and play it: the game opens on it, paused. */
 async function play(page: Page, recipe: Record<string, unknown>): Promise<void> {
@@ -26,7 +25,6 @@ async function play(page: Page, recipe: Record<string, unknown>): Promise<void> 
   await aq(page, 'dev.setSpeed', 0);
 }
 const goHash = (page: Page, h: string) => page.evaluate((x) => void (location.hash = x), h);
-const shot = (page: Page, name: string, info: TestInfo) => page.screenshot({ path: `${SHOTS}/${name}-${page.viewportSize()?.width ?? 0}x${page.viewportSize()?.height ?? 0}-${info.project.name}.png` });
 
 /** Guppy fry in their parents' tank (the parents eat them), and a listing with bids. */
 const YOUNG_AND_BIDS = {
@@ -50,7 +48,7 @@ const BETTA_SHOP = {
 function solo(device: typeof PHONE | null) {
   if (device) test.use(device);
 
-  test('O1: What next? leads with the young being eaten, above the bids', async ({ page }, info) => {
+  test('O1: What next? leads with the young being eaten, above the bids', async ({ page }) => {
     await play(page, YOUNG_AND_BIDS);
     await tid(page, 'hud-next').click();
     await expect(tid(page, 'next-sheet')).toBeVisible();
@@ -62,10 +60,9 @@ function solo(device: typeof PHONE | null) {
     // the bids come after it, in the same group
     const keys = await tid(page, 'next-sheet').locator('[data-next-key]').evaluateAll((els) => els.map((e) => e.getAttribute('data-next-key')));
     expect(keys.indexOf('expiring:bids')).toBeGreaterThan(0);
-    await shot(page, 'o1-what-next', info);
   });
 
-  test('O2: every shop card shows its verdict, and the offer agrees', async ({ page }, info) => {
+  test('O2: every shop card shows its verdict, and the offer agrees', async ({ page }) => {
     await play(page, BETTA_SHOP);
     await goHash(page, '#/market/shop');
     await expect(tid(page, 'panel-market')).toBeVisible();
@@ -82,14 +79,13 @@ function solo(device: typeof PHONE | null) {
     // and it is in the card's name for a screen reader
     await expect(tid(page, `shop-offer-${bettaAt}`)).toHaveAttribute('aria-label', /(High risk|Incompatible) in Betta Home/);
     await expect(tid(page, `shop-offer-${neonAt}-verdict`)).toBeVisible();
-    await shot(page, 'o2-shop-cards', info);
     // the offer's own page says the same for that tank
     const verdict = await betta.getAttribute('data-verdict');
     await tid(page, `shop-offer-${bettaAt}`).click();
     await expect(page.locator('.ag-fitbadge').first()).toHaveAttribute('data-fit', verdict!);
   });
 
-  test('B-234 (e): Market › Supplies has the equipment kind chips', async ({ page }, info) => {
+  test('B-234 (e): Market › Supplies has the equipment kind chips', async ({ page }) => {
     await openApp(page);
     await quickGame(page, 'betta', { money: 3000 });
     await aq(page, 'act', 'tutorialSkip');
@@ -106,7 +102,6 @@ function solo(device: typeof PHONE | null) {
     expect(shown.length).toBeLessThan(all);
     expect(new Set(shown)).toEqual(new Set(['heater']));
     await kinds.scrollIntoViewIfNeeded();
-    await shot(page, 'e-supplies-kinds', info);
     await tid(page, 'supplies-equip-kind-all').click();
     await expect(page.locator('[data-equip-kind]')).toHaveCount(all);
   });
@@ -123,7 +118,7 @@ test.describe('Lane market on a phone (390×844, touch)', () => {
 test.describe('Lane market on a phone held sideways (844×390, touch)', () => {
   test.use(SIDEWAYS);
 
-  test('B-234 (l): a counter-offer’s Send opens clear of the tab bar', async ({ page }, info) => {
+  test('B-234 (l): a counter-offer’s Send opens clear of the tab bar', async ({ page }) => {
     await openApp(page, '/?scenario=market-bids');
     await page.waitForFunction(() => (window as unknown as { __AQ: { summary(): { screen: string } } }).__AQ.summary().screen === 'game');
     await aq(page, 'dev.setSpeed', 0);
@@ -148,7 +143,6 @@ test.describe('Lane market on a phone held sideways (844×390, touch)', () => {
     // the amount is on screen too, under the panel's header
     const amount = page.getByRole('textbox', { name: 'Counter amount' }).or(page.getByLabel('Counter amount')).first();
     await expect(amount).toBeInViewport();
-    await shot(page, 'l-counter-send', info);
     await send.tap();
     await expect.poll(() => aq<{ market: { listings: { bids: { status: string }[] }[] } }>(page, 'game').then((g) => g.market.listings.some((l) => l.bids.some((b) => b.status === 'countered')))).toBe(true);
   });
@@ -237,7 +231,6 @@ test.describe('Lane market in a shared shop: a member on a phone (390×844, touc
 
     await test.step('O3: the pill says “Shared · 2”, and fits with the longest time and a two-figure count', async () => {
       await expect(tid(ben, 'shared-pill-tag')).toHaveText('Shared · 2');
-      await shot(ben, 'o3-pill', info);
       for (const width of [390, 360]) {
         await ben.setViewportSize({ width, height: 844 });
         await ben.waitForTimeout(400);
@@ -282,7 +275,6 @@ test.describe('Lane market in a shared shop: a member on a phone (390×844, touc
       const line = tid(ben, 'market-can-spend');
       await expect(line).toBeVisible({ timeout: 20_000 });
       await expect(line).toContainText(/You can spend \$0 of the pool’s \$[\d,]+\./);
-      await shot(ben, 'd-market-can-spend', info);
       // an offer the pool can pay for: the buy bar weighs it against Ben's $0
       const g = await aq<{ finance: { money: number }; market: { stock: { id: string; price: number }[] } }>(ben, 'game');
       const at = g.market.stock.findIndex((o) => o.price <= g.finance.money);
@@ -292,7 +284,6 @@ test.describe('Lane market in a shared shop: a member on a phone (390×844, touc
       await expect(tid(ben, 'buy-offer')).toBeDisabled();
       const ask = tid(ben, 'offer-ask-money');
       await expect(ask).toHaveText('Ask for money');
-      await shot(ben, 'd-offer-can-spend', info);
       await ask.tap();
       await expect(tid(ben, 'shared-money-sheet')).toBeVisible();
       await expect(tid(ben, 'shared-money-can')).toHaveText('You can spend $0.');

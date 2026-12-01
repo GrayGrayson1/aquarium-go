@@ -2,7 +2,9 @@
 /**
  * chunk 23 (lane market, item 2; ADR-0059 O2, the owner: "Show the verdict on each card") — a shop card's verdict is
  * the offer page's own (`previewAddition`) for the best of the player's tanks of its water, and it is worked out once
- * per shop state, not on every render.
+ * per shop state, not on every render. Review 1 (finding 1): it follows the page at once after a change to a tank that
+ * the preview reads (the lid, the pH, a stinging piece), with no game time passing; (finding 6) a change in a tank that
+ * isn't one of an offer's own tanks leaves that offer's answer alone.
  */
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@/types';
@@ -10,7 +12,8 @@ import { FIXTURES } from '@/dev/fixtures';
 import { buildScenario, type ScenarioRecipe } from '@/dev/scenario';
 import { RECIPE_FORMAT, RECIPE_VERSION } from '@/dev/scenario/recipe';
 import { previewAddition } from '@/sim/compat';
-import { cardVerdicts, cardVerdictStats, offerCardVerdict, VERDICT_HOURS } from '@/ui/panels/market/cardVerdict';
+import { getEquipmentDef } from '@/data/catalog/equipment';
+import { cardVerdicts, cardVerdictStats, offerCardVerdict } from '@/ui/panels/market/cardVerdict';
 
 const build = (recipe: Omit<ScenarioRecipe, 'format' | 'version'>): GameState =>
   buildScenario({ format: RECIPE_FORMAT, version: RECIPE_VERSION, ...recipe }, { fixtures: FIXTURES, now: 1_700_000_000_000 }).state;
@@ -61,7 +64,7 @@ describe('chunk 23 O2: each shop card shows the offer page’s verdict', () => {
     expect(offerCardVerdict(g, offerOf(g, 'ocellaris_clownfish'))).toBeNull();
   });
 
-  it('is worked out once per shop state: not again for the same state, again when a tank’s animals change or time passes', () => {
+  it('is worked out once per shop state: not again for the same state, again when a tank’s animals change or its age does', () => {
     const g = bettaShop();
     const stock = g.market.stock;
     const first = cardVerdicts(g, stock);
@@ -69,15 +72,103 @@ describe('chunk 23 O2: each shop card shows the offer page’s verdict', () => {
     // (the panel refreshes with a fresh copy of the same world several times a second)
     for (let i = 0; i < 5; i++) expect(cardVerdicts(structuredClone(g), stock)).toEqual(first);
     expect(cardVerdictStats.runs).toBe(runs);
-    // the betta leaves its tank: worked out again, and now a good fit
+    // the betta leaves its tank: worked out again for the offers of its water (the clownfish has no tank of its own)
     const ember = Object.values(g.creatures).find((c) => c.name === 'Ember')!;
     ember.status = 'sold';
     const after = cardVerdicts(g, stock);
-    expect(cardVerdictStats.runs).toBe(runs + stock.length);
+    expect(cardVerdictStats.runs).toBe(runs + 2);
     expect(['excellent', 'usually_compatible']).toContain(after.get(offerOf(g, 'betta').id)?.verdict);
-    // a few game hours later: again
-    g.clock.hour += VERDICT_HOURS;
+    // a day later (the tank's age, which the preview reads): again
+    g.clock.hour += 24;
     cardVerdicts(g, stock);
-    expect(cardVerdictStats.runs).toBe(runs + 2 * stock.length);
+    expect(cardVerdictStats.runs).toBe(runs + 4);
+  });
+});
+
+describe('chunk 23 review 1: the card follows the page at once after a tank change, with no time passing', () => {
+  const pageOf = (g: GameState, tankId: string, speciesId: string) => {
+    const o = offerOf(g, speciesId);
+    return previewAddition(g, tankId, { speciesId: o.speciesId, creatures: o.creatures }).verdict;
+  };
+  const cardOf = (g: GameState, speciesId: string) => cardVerdicts(g, g.market.stock).get(offerOf(g, speciesId).id)?.verdict;
+
+  /** One empty 10-gallon tank, and a female betta in the shop (a jumper: she needs a lid). */
+  const lidShop = () =>
+    build({
+      name: 'c23 verdict lid',
+      shop: { money: 5_000 },
+      tanks: [{ name: 'Spare', size: 'g10', water: 'freshwater_tropical' }],
+      market: { clearStock: true, offers: [{ species: 'betta', sex: 'female' }] },
+    });
+
+  it('the lid taken off: the card says what the page says', () => {
+    const g = lidShop();
+    const tank = tankNamed(g, 'Spare');
+    const before = cardOf(g, 'betta');
+    expect(before).toBe(pageOf(g, tank.id, 'betta'));
+    const lid = tank.equipment.find((e) => getEquipmentDef(e.defId)?.kind === 'lid');
+    expect(lid).toBeTruthy();
+    tank.equipment = tank.equipment.filter((e) => e !== lid);
+    const page = pageOf(g, tank.id, 'betta');
+    expect(page).not.toBe(before); // (the page sees the missing lid)
+    expect(cardOf(g, 'betta')).toBe(page);
+    // and put back: the card follows again
+    tank.equipment = [...tank.equipment, lid!];
+    expect(cardOf(g, 'betta')).toBe(pageOf(g, tank.id, 'betta'));
+    expect(cardOf(g, 'betta')).toBe(before);
+  });
+
+  it('the pH changed: the card says what the page says', () => {
+    const g = lidShop();
+    const tank = tankNamed(g, 'Spare');
+    const before = cardOf(g, 'betta');
+    tank.water.pH = 4.6; // (a pH a betta can't take)
+    const page = pageOf(g, tank.id, 'betta');
+    expect(page).not.toBe(before);
+    expect(page).toBe('high_risk');
+    expect(cardOf(g, 'betta')).toBe(page);
+  });
+
+  it('a stinging decor piece added: the card says what the page says', () => {
+    const g = build({
+      name: 'c23 verdict sting',
+      shop: { money: 5_000 },
+      tanks: [{ name: 'Reef', size: 'g40B', water: 'reef' }],
+      market: { clearStock: true, offers: [{ species: 'lined_seahorse', sex: 'female' }] },
+    });
+    const tank = tankNamed(g, 'Reef');
+    const before = cardOf(g, 'lined_seahorse');
+    expect(before).toBe(pageOf(g, tank.id, 'lined_seahorse'));
+    tank.decor = [...tank.decor, { id: 'decor-c23-anemone', defId: 'bubble_tip_anemone', x: 0, y: 0, z: 0, rotY: 0, scale: 1, seed: 1 }];
+    const page = pageOf(g, tank.id, 'lined_seahorse');
+    expect(page).toBe('incompatible');
+    expect(page).not.toBe(before);
+    expect(cardOf(g, 'lined_seahorse')).toBe(page);
+  });
+
+  it('a change in a tank that isn’t one of an offer’s own tanks doesn’t work that offer out again', () => {
+    const g = build({
+      name: 'c23 verdict two waters',
+      shop: { money: 5_000 },
+      tanks: [
+        { name: 'Fresh', size: 'g10', water: 'freshwater_tropical' },
+        { name: 'Reef', size: 'g40B', water: 'reef' },
+      ],
+      market: { clearStock: true, offers: [{ species: 'betta', sex: 'female' }, { species: 'lined_seahorse', sex: 'female' }] },
+    });
+    const stock = g.market.stock;
+    cardVerdicts(g, stock);
+    const runs = cardVerdictStats.runs;
+    // the reef tank changes: only the seahorse (its one offer of that water) is worked out again
+    tankNamed(g, 'Reef').decor.push({ id: 'decor-c23-anemone', defId: 'bubble_tip_anemone', x: 0, y: 0, z: 0, rotY: 0, scale: 1, seed: 1 });
+    cardVerdicts(g, stock);
+    expect(cardVerdictStats.runs).toBe(runs + 1);
+    // the fresh tank's pH: only the betta
+    tankNamed(g, 'Fresh').water.pH = 4.6;
+    cardVerdicts(g, stock);
+    expect(cardVerdictStats.runs).toBe(runs + 2);
+    // nothing changes: neither
+    cardVerdicts(structuredClone(g), stock);
+    expect(cardVerdictStats.runs).toBe(runs + 2);
   });
 });

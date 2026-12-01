@@ -202,6 +202,18 @@ test.describe('Chunk 23, tank lane, on a computer (1440×900)', () => {
     await tid(page, 'tank-pick').click();
     await expect(tid(page, 'tank-picker-search')).toBeVisible();
     await expect(tid(page, 'tank-picker').locator('[data-pick-row]')).toHaveCount(8);
+    // [ and ] on the list aren't typed into the search: they step through the tanks, as everywhere (review 1, finding 8)
+    const order = await probe<string[]>(page, 'g.tankOrder');
+    const at = order.indexOf((await focusedTank(page))!);
+    await expect(tid(page, `tank-pick-${order[at]}`)).toBeFocused();
+    await page.keyboard.press(']');
+    await expect.poll(() => focusedTank(page)).toBe(order[(at + 1) % order.length]);
+    await page.keyboard.press('[');
+    await expect.poll(() => focusedTank(page)).toBe(order[at]);
+    await expect(tid(page, 'tank-picker-search')).toHaveValue('');
+    await expect(tid(page, 'tank-picker-search')).not.toBeFocused();
+    await expect(tid(page, 'tank-picker').locator('[data-pick-row]')).toHaveCount(8);
+    await expect(tid(page, 'tank-picker')).not.toContainText('No tank called');
     // the focus is on the list (a phone's keyboard stays down); a letter moves it to the search
     await page.keyboard.press('g');
     await page.keyboard.press('r');

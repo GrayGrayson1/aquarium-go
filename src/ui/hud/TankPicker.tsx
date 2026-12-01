@@ -20,8 +20,7 @@ import { sfx } from '@/audio/sfx';
 import { useShell } from '../common/shellStore';
 import { TANK_STATUS_WORD } from '../common/tankStatus';
 import { filterRows, pickRows, PICK_SEARCH_FROM, type PickRow } from './tankPickRows';
-import { focusTank } from './TankBar';
-import './tank-picker.css';
+import { goToTank } from './TankBar';
 
 const ICON = { good: CircleCheck, watch: TriangleAlert, danger: OctagonAlert } as const;
 
@@ -52,7 +51,7 @@ export function TankPicker() {
   const close = () => useShell.getState().set({ popover: null });
   const pick = (id: string) => {
     sfx('click');
-    if (id !== useUI.getState().focusedTankId) focusTank(id);
+    if (id !== useUI.getState().focusedTankId) goToTank(id);
     close();
   };
   const rowButtons = () => [...(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-pick-row]') ?? [])];
@@ -79,8 +78,9 @@ export function TankPicker() {
       to = Math.max(0, at - 1);
     } else if (e.key === 'Home') to = 0;
     else if (e.key === 'End') to = all.length - 1;
-    else if (searchable && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      // typing a letter on the list starts a search with it
+    else if (searchable && e.key.length === 1 && e.key !== ' ' && e.key !== '[' && e.key !== ']' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // typing a letter on the list starts a search with it ([ and ] aren't letters here: they still step through the
+      // tanks, as everywhere in the game; chunk 23 review 1, finding 8)
       e.preventDefault();
       e.stopPropagation();
       setQuery((q) => q + e.key);

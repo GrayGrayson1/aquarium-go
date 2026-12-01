@@ -12,6 +12,9 @@ import type { GameState, Tank } from '@/types';
 import { useUI } from '@/state/ui';
 import { sfx } from '@/audio/sfx';
 import { keeperOf, staffCapacity, staffLoad, staffUnlocked, tankLoad } from '@/sim/staff';
+import { spendsFreely } from '@/sim/pool';
+import { useSharedMode } from '@/state/sharedMode';
+import { useShared } from '@/ui/shared/store';
 import { glow } from '../common/glow';
 import { safe } from '../common/safe';
 
@@ -35,9 +38,11 @@ export interface KeeperWay {
 
 /**
  * Where a tank with no keeper gets one, or null (it has a keeper, staff isn't open yet, or the team is full with no
- * aquarist on it). Pure (tests/sim/ui-c23-tank-keeper.test.ts).
+ * aquarist on it). `you`: in a shared shop, this player; a member who doesn't spend freely may assign an aquarist but
+ * not hire one (the pool refuses `hireStaff` for them: RUNNING_COST_KINDS, `spendsFreely`), so "Hire one" isn't
+ * offered to them (chunk 23 review 1, finding 11). Pure (tests/sim/ui-c23-tank-keeper.test.ts).
  */
-export function noKeeperWay(g: GameState, tank: Tank): KeeperWay | null {
+export function noKeeperWay(g: GameState, tank: Tank, you?: { id: string; owner?: boolean } | null): KeeperWay | null {
   if (!staffUnlocked(g) || keeperOf(g, tank.id)) return null;
   const roster = g.staff?.roster ?? [];
   const aquarists = roster.filter((m) => m.role === 'aquarist');
@@ -50,13 +55,16 @@ export function noKeeperWay(g: GameState, tank: Tank): KeeperWay | null {
     return { label: 'Assign one', selector: `[data-testid="staff-edit-${who.id}"]`, block: 'center' };
   }
   if (roster.length >= staffCapacity(g)) return null;
+  if (you && !spendsFreely(g, { id: you.id, owner: !!you.owner })) return null;
   const applying = (g.staff?.candidates ?? []).find((c) => c.role === 'aquarist');
   return { label: 'Hire one', selector: applying ? `[data-testid="staff-candidate-${applying.id}"]` : '[data-testid="staff-hiring"]', block: 'start' };
 }
 
 /** The quiet line on the tank card when no keeper looks after this tank (nothing when there is one). */
 export function NoKeeperLine({ game, tank }: { game: GameState; tank: Tank }) {
-  const way = safe('noKeeperWay', () => noKeeperWay(game, tank), null);
+  const shared = useSharedMode((s) => s.club !== null);
+  const you = useShared((s) => s.you);
+  const way = safe('noKeeperWay', () => noKeeperWay(game, tank, shared ? you : null), null);
   if (!way) return null;
   return (
     <button
