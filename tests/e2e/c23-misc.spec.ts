@@ -70,10 +70,13 @@ test.describe('B-21: toasts over a phone sheet (390×844, touch)', () => {
     await goHash(page, '#/livestock');
     await expect(tid(page, 'panel-livestock')).toBeVisible();
     await quiet(page);
-    // danger news that stays up about 12 s (a long line reads longer), and routine news behind it
+    // danger news, and routine news behind it
     await uiToast(page, 'The heater in the Starter tank has stopped working. The water will cool towards the room’s temperature until it is fixed or replaced.', 'danger');
     await uiToast(page, 'Kofi dropped by and left a twelve dollar tip', 'info');
     await expect(toasts(page)).toHaveCount(1);
+    // (the pointer rests on the danger toast, which holds it up however long the wait below takes on a busy machine:
+    // its own lifetime, about 11.3 s, left Playwright under 2 s; review 1, finding 9)
+    await toasts(page).hover();
     // past the 9 s after which routine news that never showed is dropped (it is in the log)
     await page.waitForTimeout(9_600);
     await expect(toasts(page)).toContainText('heater');
