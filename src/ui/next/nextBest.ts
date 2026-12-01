@@ -27,16 +27,19 @@
  *  5. care     Any other tank the bell marks amber (water to watch, food running low, failed or worn gear, gear that
  *              can't help, Auto-feed paused, a struggling plant): its first line's fix. The brief's list didn't name
  *              watch-level tank problems; they come after hungry animals and before anything optional. [tank order]
- *  6. expiring Something that won't wait: bids on the player's listings (they lapse within minutes of real time);
- *              the show whose entries close soonest, within SHOW_SOON_HOURS, that the player can enter (the show's
+ *  6. expiring Something that won't wait: young dying now (chunk 23, the owner's O1, "Dying young first": a clutch
+ *              whose eggs or young are being eaten or swept away, or whose fry are hungry: the clutch card's own
+ *              warnings, at most two, first in this rule); bids on the player's listings (they lapse within minutes
+ *              of real time); the show whose entries close soonest, within SHOW_SOON_HOURS, that the player can enter (the show's
  *              own closed check, a class an animal or tank of theirs is eligible for, the fee affordable, nothing of
  *              theirs entered in it yet); the Prismatic or rare animal (the Market dot's rule) leaving the shop
  *              soonest, within OFFER_SOON_HOURS, that they can buy (its species open to them, a tank of its water,
  *              affordable). The game keeps no list of offers a player is watching, so "an offer you are watching" is
  *              read as the rare stock the Market's dot already points at. [bids, then soonest first]
- *  7. ready    Something to collect or decide: quest rewards to claim; new show results; an automation problem
- *              (Operations' Problems, at most two); young that need a hand (the clutch card's own warnings, at most
- *              two); in a shared shop, money requests the player may answer (`asksFor`). [that order]
+ *  7. ready    Something to collect or decide: quest rewards to claim (one line with their count, however many);
+ *              new show results; an automation problem (Operations' Problems, at most two); young that need a hand
+ *              in time (no room to grow: the clutch card's other warnings; with the young of rule 6, at most two
+ *              clutches in all); in a shared shop, money requests the player may answer (`asksFor`). [that order]
  *  8. unlock   Moving up a facility level, else the cheapest research project that can start now (none running, and
  *              one that still teaches something), when the player can pay for it. [that order]
  *  9. quest    The active board quest nearest done, at least half way (QUEST_NEAR). [most done first]
@@ -303,7 +306,8 @@ function emptyAction(g: GameState, money: number, member: NextContext['member'])
 // ───────────────────────────── expiring (rule 6) ─────────────────────────────
 
 function expiringActions(g: GameState, spare: number): Ranked[] {
-  const out: Ranked[] = [];
+  // young dying now come first (chunk 23, O1: their sub is below the bids')
+  const out: Ranked[] = youngActions(g).filter((y) => y.rule === 'expiring');
   const now = g.clock.hour;
   // bids waiting for an answer on the player's listings (bidsAwaiting's count)
   let bids = 0;
@@ -371,6 +375,40 @@ function expiringActions(g: GameState, spare: number): Ranked[] {
   return out;
 }
 
+// ───────────────────────────── young that need a hand (rules 6 and 7) ─────────────────────────────
+
+/** A clutch card warning that means the young are dying now: hungry fry (rule 6); the eaten or swept-away ones are `!safe`. */
+const HUNGRY_YOUNG = /^Hungry\b/;
+/** The room check's warnings ("No room in …", "Room for only …"): a problem for later, not now. */
+const ROOM_YOUNG = /^(?:No room in|Room for only)\b/;
+
+/**
+ * The clutches whose card warns of something, at most MAX_PER_SOURCE, the dying ones first (chunk 23, O1): eggs or
+ * young being eaten or swept away (`safe` false) and hungry fry are rule 6's, "something that won't wait", with that
+ * warning as the why; the rest (no room to grow) stay rule 7's. Tank order, then clutch id.
+ */
+function youngActions(g: GameState): Ranked[] {
+  const urgent: Ranked[] = [];
+  const later: Ranked[] = [];
+  for (const id of g.tankOrder) {
+    const tank = g.tanks[id];
+    if (!tank) continue;
+    const here = Object.values(g.clutches ?? {})
+      .filter((c) => c.tankId === id && !c.infertile)
+      .sort((a, b) => byKey(a.id, b.id));
+    for (const cl of here) {
+      const st = attempt(() => clutchStatus(g, cl.id), null);
+      if (!st?.warnings.length) continue;
+      const eaten = st.safe ? undefined : st.warnings.find((w) => !HUNGRY_YOUNG.test(w) && !ROOM_YOUNG.test(w));
+      const dying = eaten ?? st.warnings.find((w) => HUNGRY_YOUNG.test(w));
+      const base = { key: `young:${cl.id}`, where: tank.name, title: 'Look after the young', to: { kind: 'route', route: { kind: 'panel', panel: 'livestock', tab: 'young' } } as NextTo };
+      if (dying) urgent.push({ ...base, rule: 'expiring', why: sentence(dying), sub: urgent.length - 100 });
+      else later.push({ ...base, rule: 'ready', why: sentence(st.warnings[0]), sub: 0 });
+    }
+  }
+  return [...urgent, ...later].slice(0, MAX_PER_SOURCE).map((a) => ({ ...a, key: `${a.rule}:${a.key}` }));
+}
+
 // ───────────────────────────── ready to collect or decide (rule 7) ─────────────────────────────
 
 function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
@@ -413,31 +451,8 @@ function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
       to: { kind: 'route', route: desk ? { kind: 'panel', panel: 'operations', tab: 'overview', target: 'view:issues' } : { kind: 'panel', panel: 'operations', tab: i.tab } },
       sub: sub++,
     });
-  // young that need a hand: the clutch card's own warnings (eaten here, no room to grow, hungry)
-  let clutches = 0;
-  for (const id of g.tankOrder) {
-    if (clutches >= MAX_PER_SOURCE) break;
-    const tank = g.tanks[id];
-    if (!tank) continue;
-    const here = Object.values(g.clutches ?? {})
-      .filter((c) => c.tankId === id && !c.infertile)
-      .sort((a, b) => byKey(a.id, b.id));
-    for (const cl of here) {
-      if (clutches >= MAX_PER_SOURCE) break;
-      const st = attempt(() => clutchStatus(g, cl.id), null);
-      if (!st?.warnings.length) continue;
-      clutches++;
-      out.push({
-        key: `ready:young:${cl.id}`,
-        rule: 'ready',
-        where: tank.name,
-        title: 'Look after the young',
-        why: sentence(st.warnings[0]),
-        to: { kind: 'route', route: { kind: 'panel', panel: 'livestock', tab: 'young' } },
-        sub: sub++,
-      });
-    }
-  }
+  // young that need a hand in time (no room to grow): the clutch card's other warnings (rule 6 has the dying ones)
+  for (const y of youngActions(g)) if (y.rule === 'ready') out.push({ ...y, sub: sub++ });
   // a shared shop: money requests this player may answer
   if (member) {
     const asks = attempt(() => asksFor(g, member), []);
