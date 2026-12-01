@@ -22,7 +22,7 @@ it's used up.
   the two `focusTank`s, "Hire one" for a member who can't hire, and these docs (the free-spot start is on every
   device, pinned by a computer case). PLAN.md chunk 23, "The fresh review", has each; the main chunk is 3,929.65 kB.
 - **The shared build hash changes:** `src/data/quests.ts` ("A visitor!" counts a tip from an earlier step). Nothing
-  under `src/sim` or `src/types` changed; no save field, schema bump, command kind or dependency.
+  under `src/types` changed, and of `src/sim` only `compat/index.ts` (a cache counter, not game state); no save field, schema bump, command kind or dependency.
 - **Status:** built and merged on `next`. The four checks and the fresh review are the captain's (PLAN.md chunk 23,
   "Checks" and "The review"). **Not released: `main` is 0.11.1 (`fd43b0f`); 0.11.2 waits for the owner's go-ahead
   in the session.**
