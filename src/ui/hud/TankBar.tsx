@@ -6,7 +6,7 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { ChevronLeft, ChevronRight, ChevronsUpDown, LayoutGrid, Maximize2, ClipboardList, CircleCheck, TriangleAlert, OctagonAlert } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Maximize2, ClipboardList, CircleCheck, TriangleAlert, OctagonAlert } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useGame, useGameSelector } from '@/state/game';
 import { useUI } from '@/state/ui';
@@ -76,7 +76,7 @@ function TankPickButton({ n }: { n: number }) {
       onPointerEnter={prefetchPicker}
       onFocus={prefetchPicker}
     >
-      <ChevronsUpDown size={15} aria-hidden />
+      <ChevronDown size={15} aria-hidden />
     </button>
   );
 }
