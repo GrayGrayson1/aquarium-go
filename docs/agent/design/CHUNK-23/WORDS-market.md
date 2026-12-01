@@ -19,7 +19,7 @@ line, say which.
 
 | Where it shows | Old | New |
 |---|---|---|
-| A shared shop on a phone, the pill's first line (O3, the owner's "'Shared' and the count") | Shared | Shared · {n here} (e.g. "Shared · 2") |
+| A shared shop on a phone, the pill's first line (O3, the owner's "'Shared' and the count") | Shared ▾ | Shared · {n here} (e.g. "Shared · 2"), without the ▾: with both, the pill pushed the speed buttons into the money at 360 px. The pill still opens the dropdown. With ten or more here the line is half a point smaller. |
 | A shared shop, the Market's subtitle (a computer; a phone hides it), for a member who can't spend the whole pool | {money} available · … | {money} in the pool · … |
 | "What next?" (O1): eggs or young being eaten and hungry fry now show in the first group, above bids, shows and rare offers (the line's words are unchanged: "Look after the young", the clutch card's own warning) | — | — |
 

@@ -249,17 +249,23 @@ test.describe('Lane market in a shared shop: a member on a phone (390×844, touc
           const oldTag = text.data;
           const oldTime = time.textContent;
           text.data = 'Shared · 12';
+          const crowded = tag.classList.contains('is-crowded');
+          tag.classList.add('is-crowded'); // (as the pill draws ten or more)
           time.textContent = '12:59 PM';
           const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
           const pill = r('.ag-topbar .ag-shared-pill');
           const speedL = Math.min(r('.ag-topbar .ag-speed').left, r('[data-testid="hud-speed-0"]').left);
           const tagR = tag.getBoundingClientRect();
-          const out = { pill: pill.right, pillL: pill.left, pillH: pill.height, speedL, tagW: tag.scrollWidth, tagCW: tag.clientWidth, tagR: tagR.right };
+          const speedR = Math.max(r('.ag-topbar .ag-speed').right, r('[data-testid="hud-speed-10"]').right);
+          const out = { pill: pill.right, pillL: pill.left, pillH: pill.height, speedL, speedR, money: r('[data-testid="hud-money"]').left, bell: r('[data-testid="hud-alerts"]').right, tagW: tag.scrollWidth, tagCW: tag.clientWidth, tagR: tagR.right };
           text.data = oldTag;
+          if (!crowded) tag.classList.remove('is-crowded');
           time.textContent = oldTime;
           return out;
         });
         expect(b.pill, `at ${width}`).toBeLessThanOrEqual(b.speedL);
+        expect(b.speedR, `at ${width}`).toBeLessThanOrEqual(b.money);
+        expect(b.bell, `at ${width}`).toBeLessThanOrEqual(width);
         expect(b.tagR, `at ${width}: the tag inside the pill`).toBeLessThanOrEqual(b.pill);
         expect(b.tagW, `at ${width}: the tag isn't cut`).toBeLessThanOrEqual(b.tagCW + 1);
         expect(b.pillH, `at ${width}`).toBeLessThanOrEqual(48);

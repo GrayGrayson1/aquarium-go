@@ -84,12 +84,13 @@ export function SharedPill({ compact }: { compact?: boolean }) {
         }}
       >
         {compact ? (
-          // phones: two short lines, so the speed buttons keep their room ("Shared · 2 ▾" over the time; chunk 22, G-7;
-          // the count back beside it, chunk 23, O3)
+          // phones: two short lines, so the speed buttons keep their room ("Shared ▾" over the time; chunk 22, G-7).
+          // chunk 23 (O3): the count back beside it, "Shared · 2", in the chevron's place: with both, the pill was 10 px
+          // too wide for the speed buttons at 360 px (they had under a pixel to spare); the pill keeps its border and
+          // aria-haspopup, and the dropdown opens as before
           <>
-            <span className="ag-shared-pill__here ag-shared-pill__tag" data-testid="shared-pill-tag">
+            <span className={clsx('ag-shared-pill__here ag-shared-pill__tag', here >= 10 && 'is-crowded')} data-testid="shared-pill-tag">
               {sharedTag(here)}
-              <ChevronDown size={11} aria-hidden className="ag-shared-pill__chev" />
             </span>
             {/* audit B15 review: phones hide the speed's "Paused", so the time line says it while the shop is paused, as
                 the solo pill does (the day, the solo pill's other line, has no room here: the shop's line takes it) */}
