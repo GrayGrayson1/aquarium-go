@@ -242,8 +242,10 @@ test.describe('Social (dev mode, desktop 1440×900)', () => {
     // chunk 22: the panel asks who is signed in as it opens, and the stub answers 300 to 600 ms later with whatever
     // the connection is THEN. Coming back on line while that ask was still out answered it "signed out", the notice
     // went by itself, and this click then waited for a button that was gone (10 runs in 20 on 0.11.0). Let that ask
-    // fail first: what is tested here is that Try again asks again.
-    await page.waitForTimeout(800);
+    // fail first: what is tested here is that Try again asks again. chunk 23 (B-234 o iii): not a wait of 800 ms (a
+    // margin over the stub's slowest answer) but a fresh ask, awaited while still off line: the panel's older ask is
+    // then ignored whenever it answers (socialStore's userSeq), as `social.setOwner` does.
+    await aq(page, 'social.recheck');
     await expect(tid(page, 'net-retry')).toBeVisible();
     await aq(page, 'social.offline', false);
     await tid(page, 'net-retry').click();

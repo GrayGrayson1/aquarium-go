@@ -36,7 +36,7 @@ import { useRenderQuality } from '@/render/shared/quality'; // lane:pc-perf
 import type { QualityLevel } from '@/types';
 import { sfx } from '@/audio/sfx';
 import { Sheet } from '../common/Sheet';
-import { useMedia, SHORT_LANDSCAPE_QUERY } from '../common/safe'; // chunk 22 (A-7)
+import { useMedia, MOBILE_QUERY, SHORT_LANDSCAPE_QUERY } from '../common/safe'; // chunk 22 (A-7)
 import { Button, Row, Segmented, Slider, Tabs, Toggle, Section, Modal } from '../kit';
 import { usePrefs } from '../common/prefs';
 import { listSlots, saveNow, saveBeforeLeaving, exportCurrent, importFile, loadIntoGame, deleteSlot, SAVE_SLOTS, slotLabel, watchSaves, timeAgo, isSameGame, loadKeepAdvice, freeSaveSlot, type SaveMeta } from '../common/saves';
@@ -52,6 +52,7 @@ import { onScreen, useShared } from '../shared/store';
 import { leaveSharedShop } from '../shared/session';
 import { SHARED_WORDS } from '../shared/words';
 import { startTour } from '../tutorial/tourStore'; // chunk 19 (ADR-0055 decision 7, QOL-008)
+import { KEY_GROUPS, keyLabel } from './keys'; // chunk 23 (B-17)
 
 type Tab = 'general' | 'display' | 'saves' | 'account' | 'notifications' | 'about';
 /** chunk 8 (REL-031) — Account only where Social exists (`socialAvailable()`). */
@@ -214,7 +215,38 @@ function DisplayTab() {
           </div>
         </Row>
       </Section>
+      <KeysSection />
     </>
+  );
+}
+
+/** chunk 23 (B-234 j, finding B-17) — the keyboard shortcuts, from `./keys` (a computer only: a phone has no keys). */
+function KeysSection() {
+  const phone = useMedia(MOBILE_QUERY);
+  if (phone) return null;
+  const mac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
+  return (
+    <Section title="Keyboard">
+      <div className="ag-keys" data-testid="settings-keys">
+        {KEY_GROUPS.map((g) => (
+          <div key={g.id} className="ag-keys__group">
+            <h4 className="ag-keys__title">{g.title}</h4>
+            <dl className="ag-keys__list">
+              {g.lines.map((l) => (
+                <div key={l.what} className="ag-keys__line">
+                  <dt>
+                    {l.keys.map((k) => (
+                      <kbd key={k}>{keyLabel(k, mac)}</kbd>
+                    ))}
+                  </dt>
+                  <dd>{l.what}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }
 

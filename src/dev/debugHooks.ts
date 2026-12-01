@@ -58,6 +58,7 @@ import { navBootPending } from '@/ui/nav/router';
 import { localStub } from '@/social'; // lane:social (chunk 6)
 import { setSimFault } from '@/game/simHealth'; // lane:core (chunk 6, B-002)
 import { loadSocialUser, refreshSocialNews } from '@/ui/panels/social/socialStore';
+import { useTour } from '@/ui/tutorial/tourStore'; // chunk 23 (B-234 o iv)
 import { checkOnline, cloudSyncNow, useCloud } from '@/ui/online/cloudSync'; // chunk 8 (REL-032)
 import { decodeSaveBody, type CloudSaveMeta } from '@/social';
 import type { Command, CommandResult } from '@/sim/commands';
@@ -330,6 +331,8 @@ export function debugApi(): Record<string, unknown> {
     dev: guardAll(dev as unknown as Record<string, unknown>),
     // chunk 15 (ADR-0051) — the scenario lab (refused in a shared shop, as the dev tools are)
     scenario: guardAll(scenarioApi()),
+    // chunk 23 (B-234 o iv) — whether the tour ("Show me around") runs, for e2e on a dev server and a production preview
+    tourRunning: () => useTour.getState().running,
     // lane:core (chunk 6, B-002) — make every tick fail (the banner after three in a row)
     failSim: (on: boolean) => setSimFault(on),
     // lane:social (chunk 6) — the local Social stub's test hooks: go offline (SOC-010), something new arrives (SOC-004 A5)
@@ -348,6 +351,8 @@ export function debugApi(): Record<string, unknown> {
         localStub()?.setOwner(on);
         await loadSocialUser(true);
       },
+      /** chunk 23 (B-234 o iii) — ask again who is signed in, and wait for the answer: an ask still out is then ignored. */
+      recheck: () => loadSocialUser(true),
       pushFriendRequest: (name?: string) => localStub()?.pushFriendRequest(name) ?? null,
       /** Write the online save as another device would: `meta` (revision included) and the save's text. */
       setCloud: (meta: CloudSaveMeta, text: string) => localStub()?.setCloud(meta, text),

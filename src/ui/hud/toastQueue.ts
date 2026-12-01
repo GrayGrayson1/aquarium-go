@@ -74,6 +74,39 @@ export function pickShown<E extends QueueEntry>(
   return [...keep, ...rest.slice(0, Math.max(0, max - keep.length))].sort((a, b) => a.born - b.born);
 }
 
+/** Routine news that waited this long in the queue is dropped (it is in the event log). */
+export const STALE_MS = 9000;
+
+/**
+ * Routine news that never made it on screen within STALE_MS. `heldAt`: the last time a phone sheet held it back
+ * (chunk 23, B-21): its wait counts from then, so the one-at-a-time stack over a sheet loses nothing the normal stack
+ * would have shown.
+ */
+export function isStale(e: QueueEntry, now: number, shown: { has(key: string): boolean }, heldAt?: number): boolean {
+  return prio(e.kind) <= 3 && !shown.has(e.key) && now - Math.max(e.born, heldAt ?? e.born) > STALE_MS;
+}
+
+/**
+ * chunk 23 (B-21) — the most toasts on screen at once. Over an open phone sheet (`oneAtATime`: any sheet on a phone
+ * held sideways, where the one toast sits in its header; and upright, where the stack sat over the sheet's last
+ * 110 px) one; else 2 on phones and 3 on computers, less one while the stale-tab banner heads the column.
+ */
+export function maxToasts(o: { phone: boolean; oneAtATime: boolean; staleBanner: boolean }): number {
+  return o.oneAtATime ? 1 : normalMax(o);
+}
+const normalMax = (o: { phone: boolean; staleBanner: boolean }) => (o.phone ? 2 : 3) - (o.staleBanner ? 1 : 0);
+
+/**
+ * chunk 23 (B-21) — what a phone sheet holds back: the entries the normal stack would show beside `shown` and the
+ * one-at-a-time stack doesn't. They wait without going stale (see isStale) and come on screen as the slot frees.
+ */
+export function heldBack<E extends QueueEntry>(eligible: readonly E[], shown: readonly E[], o: { phone: boolean; staleBanner: boolean }): string[] {
+  const up = new Set(shown.map((e) => e.key));
+  return pickShown(eligible, up, normalMax(o))
+    .filter((e) => !up.has(e.key))
+    .map((e) => e.key);
+}
+
 /**
  * An entry that has been on screen and has since left it without being dismissed (photo / watch mode hides routine
  * news; a phone shows fewer at once) is done once its lifetime has passed: it does not come back as if new.

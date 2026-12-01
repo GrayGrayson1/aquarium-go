@@ -73,7 +73,7 @@ import { getTankTier } from '@/data/catalog/tanks';
 import { Sheet } from '../common/Sheet';
 import { enterCinematic, useDockedCard } from '../hud/cardDock';
 import { Portrait } from '../common/Portrait';
-import { safe, useGameThrottled, useInterval } from '../common/safe';
+import { safe, useGameThrottled, useInterval, useMedia, SHORT_LANDSCAPE_QUERY } from '../common/safe';
 import { act, tutorialFlag } from '../common/actions';
 import { useShell } from '../common/shellStore';
 import {
@@ -528,9 +528,18 @@ export function CreatureCard() {
     }
   }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => useUI.getState().set({ selectedCreatureId: null });
+  // chunk 23 (B-234 l, findings A-7 and B-1): a phone held sideways is 390 px tall, and the header (the portrait, the
+  // species, the chips, the note and the ribbons) took 111 px over about 125 px of body. There, as the tank card does
+  // (chunk 22, A-6), only the name stays in the header and the rest leads the scrolling body.
+  const shortLandscape = useMedia(SHORT_LANDSCAPE_QUERY);
   return (
     <>
-      <Sheet open={open} onClose={close} side="right" testId="creature-card" label="Creature card" className="ag-ccard" header={c && game ? <CardHeader c={c} game={game} /> : undefined}>
+      <Sheet open={open} onClose={close} side="right" testId="creature-card" label="Creature card" className="ag-ccard" header={c && game ? <CardHeader c={c} game={game} part={shortLandscape ? 'name' : 'all'} /> : undefined}>
+        {c && game && shortLandscape && (
+          <div data-testid="creature-card-details">
+            <CardHeader c={c} game={game} part="rest" />
+          </div>
+        )}
         {c && game && <CardBody c={c} game={game} unit={unit} />}
       </Sheet>
       <MoveCreatureModal />
@@ -543,15 +552,22 @@ function noteObserved(id: string) {
   act({ k: 'noteInteraction', creature: id, kind: 'observe' }, { toast: false, sound: 'hover' });
 }
 
-function CardHeader({ c, game }: { c: Creature; game: GameState }) {
+/** `part`: the whole header, or (a phone held sideways, chunk 23) the name alone in the header and the rest in the body. */
+function CardHeader({ c, game, part }: { c: Creature; game: GameState; part: 'all' | 'name' | 'rest' }) {
   const sp = findSpecies(c.speciesId);
   const sex = sexRoleText(c, sp, game.clock.hour);
   const readOnly = false; // dev showcase worlds (?showcase=) are fully interactive in the game screen; they are simply never saved
+  if (part === 'name')
+    return (
+      <div className="ag-chead ag-chead--short">
+        <NameEditor c={c} readOnly={readOnly} />
+      </div>
+    );
   return (
-    <div className="ag-chead">
+    <div className={clsx('ag-chead', part === 'rest' && 'ag-chead--body')}>
       <Portrait subject={c} shape="rounded" className="ag-chead__art" size={256} />
       <div className="ag-grow ag-chead__text">
-        <NameEditor c={c} readOnly={readOnly} />
+        {part === 'all' && <NameEditor c={c} readOnly={readOnly} />}
         <div className="ag-chead__species">
           {sp?.commonName ?? titleCase(c.speciesId)} · <em>{sp?.scientificName}</em>
         </div>
