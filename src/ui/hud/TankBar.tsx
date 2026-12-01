@@ -261,12 +261,16 @@ export function TankBar() {
             // chunk 22 (F-02): the name and its status are the natural thing to tap ("Danger" looked like a button and
             // did nothing; its reason is a tooltip a touch screen never shows). They open the tank card, as its button
             // and the T key do.
-            <button type="button" className="ag-switcher__open" data-testid="tank-open-card" aria-expanded={tankCardOpen} onClick={toggleTankCard}>
-              <span className="ag-switcher__name" title={name}>
-                {name}
-              </span>
-              {statusLine}
-            </button>
+            <>
+              <button type="button" className="ag-switcher__open" data-testid="tank-open-card" aria-expanded={tankCardOpen} onClick={toggleTankCard}>
+                <span className="ag-switcher__name" title={name}>
+                  {name}
+                </span>
+                {statusLine}
+              </button>
+              {/* chunk 23 (IDEAS 6): every tank in a list (beside the name; on a phone in the name's row, hud.css) */}
+              {n > 1 && <TankPickButton n={n} />}
+            </>
           ) : (
             <>
               <span className="ag-switcher__name">
@@ -284,7 +288,6 @@ export function TankBar() {
             </>
           )}
         </div>
-        {n > 1 && <TankPickButton n={n} /> /* chunk 23 (IDEAS 6): every tank in a list */}
         <button type="button" className="ag-switcher__arrow" data-testid="tank-next" aria-label={arrowLabel(1)} title={`${arrowLabel(1)} (])`} disabled={n < 2} onClick={() => cycleTank(1)}>
           <ChevronRight size={18} />
           {arrowCue(1) && <AttnDot level={arrowCue(1)!.level} className="ag-switcher__attn" testId="tank-next-attn" />}
