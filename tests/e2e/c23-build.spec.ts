@@ -7,6 +7,7 @@
  * - Build reached from a shop offer says the size its animals need and marks the sizes that fit them; the placed tank
  *   goes back to the offer, as Quick buy does;
  * - the ghost's label draws under an open sheet (as the room's dots do since chunk 22).
+ * On a computer (1440×900) the placement starts on a free spot too, with the camera on it; a mouse then clicks it.
  */
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { aq, openApp, probe, quickGame, tid } from './helpers';
@@ -26,6 +27,27 @@ async function buyAndPlace(page: Page): Promise<void> {
   await b.scrollIntoViewIfNeeded();
   await b.tap();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __AQ: { ui(): { tool: string } } }).__AQ.ui().tool)).toBe('tank_place');
+}
+
+/**
+ * Wait for the camera's glide to the free spot to end (about 1.2 s, longer on a loaded machine), then tap: the ghost's
+ * label and its Place here ride with the room until then, and Playwright won't tap a moving button ("element is not
+ * stable"; review 1, finding 9). Settled: the same place, to half a pixel, 250 ms apart.
+ */
+async function tapWhenSettled(page: Page, l: Locator): Promise<void> {
+  const at = () => l.evaluate((el: HTMLElement) => { const r = el.getBoundingClientRect(); return [r.x, r.y]; }).catch(() => null);
+  await expect
+    .poll(
+      async () => {
+        const a = await at();
+        await page.waitForTimeout(250);
+        const b = await at();
+        return !!a && !!b && Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+  await l.tap();
 }
 
 /** Is the element what a tap at its centre would land on? (it may take no taps: let it, for the question) */
@@ -57,7 +79,7 @@ test.describe('Buy & place on a phone (390×844, touch)', () => {
     await expect(tid(page, 'room-free-spot')).toBeVisible();
     await expect(tid(page, 'room-free-spot')).toHaveText('Free spot');
     await expect(tid(page, 'room-facility-map')).toHaveCount(0);
-    await tid(page, 'placement-confirm').tap();
+    await tapWhenSettled(page, tid(page, 'placement-confirm'));
     await expect.poll(() => probe<number>(page, 'g.tankOrder.length')).toBe(2);
     // the map is back once the placement is over
     await aq(page, 'setUI', { panel: null, view: 'facility' });
@@ -99,7 +121,7 @@ test.describe('Buy & place on a phone (390×844, touch)', () => {
     }
     await buyAndPlace(page);
     await expect(tid(page, 'placement-confirm')).toBeVisible();
-    await tid(page, 'placement-confirm').tap();
+    await tapWhenSettled(page, tid(page, 'placement-confirm'));
     await expect.poll(() => probe<number>(page, 'g.tankOrder.length')).toBe(2);
     await expect(tid(page, 'panel-market')).toBeVisible();
     await expect.poll(() => page.evaluate(() => location.hash)).toContain(offerId);
@@ -118,5 +140,30 @@ test.describe('Buy & place on a phone (390×844, touch)', () => {
     await expect(tid(page, 'panel-tanks')).toBeVisible();
     await expect(hint).toBeAttached(); // (the placement is still on: the sheet is over it)
     await expect.poll(() => onTop(hint)).toBe(false);
+  });
+});
+
+test.describe('Buy & place on a computer (1440×900)', () => {
+  test('C-4: the placement starts on a free spot there too, before the pointer reaches the room; Free spot is the chip', async ({ page }) => {
+    await freshGame(page);
+    await tid(page, 'dock-build').click();
+    await expect(tid(page, 'panel-build')).toBeVisible();
+    const b = tid(page, 'build-tank-g10');
+    await b.scrollIntoViewIfNeeded();
+    await b.click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __AQ: { ui(): { tool: string } } }).__AQ.ui().tool)).toBe('tank_place');
+    // the pointer is still on the panel: the ghost is on the spot the game picked, and it fits
+    const hint = tid(page, 'placement-hint');
+    await expect(hint).toContainText('10 Gallon — click to buy kit');
+    await expect(hint).toContainText('✓');
+    await expect(tid(page, 'placement-confirm')).toHaveCount(0); // (a mouse clicks the spot: no Place here button)
+    await expect(tid(page, 'room-free-spot')).toBeVisible();
+    await expect(tid(page, 'room-facility-map')).toHaveCount(0);
+    await tid(page, 'room-free-spot').click();
+    await expect(hint).toContainText('10 Gallon — click to buy kit');
+    // Escape ends it with nothing bought, and the map chip is back
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __AQ: { ui(): { tool: string } } }).__AQ.ui().tool)).toBe('none');
+    expect(await probe<number>(page, 'g.tankOrder.length')).toBe(1);
   });
 });
