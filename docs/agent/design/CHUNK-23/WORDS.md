@@ -41,7 +41,9 @@ names them ("White Cloud Mountain minnows").
 | Build › Tanks, a tag beside each size at least that big (same visit) | — | Big enough |
 
 Unchanged: after a tap on a touch screen the ghost's label still says "{name} — tap again to buy the kit ({price})";
-on a computer the bar and the label are as before; "Facility map" is back once the placement ends. After Place here,
+on a computer the bar and the label keep their words ("{name} — click to buy kit ({price}) · R rotate · Esc cancel"),
+and the placement starts on the spot the game picked there too, with the camera on it (the label shows before the
+pointer reaches the room); "Facility map" is back once the placement ends. After Place here,
 a placement started from a shop offer goes back to that offer.
 
 ## The tank card and the tank bar
@@ -54,7 +56,7 @@ a placement started from a shop offer goes back to that offer.
 | The same, for a heater stuck on and still switched on | — | The {unit} is stuck on. |
 | That line's link (scrolls to the unit's row and makes it glow) | — | Jump to it ↓ |
 | The tank card's header, a tank no aquarist looks after, with an aquarist on the team (goes to that aquarist's "Change tanks", glowing) | (nothing) | No keeper for this tank · **Assign one** |
-| The same, with no aquarist and room to hire (goes to an aquarist applying, or Hiring) | (nothing) | No keeper for this tank · **Hire one** |
+| The same, with no aquarist and room to hire (goes to an aquarist applying, or Hiring); in a shared shop only for the owner and members who spend freely (others can't hire: they see no line then) | (nothing) | No keeper for this tank · **Hire one** |
 | That line's tooltip | — | No aquarist looks after this tank: you feed it and change its water. Open Staff |
 | The tank bar, the ⌄ button beside the name (two tanks or more; on a phone at the right end of the name's row): tooltip | — | All tanks |
 | Its screen-reader name | — | All tanks ({n}) |
@@ -86,7 +88,11 @@ for by …" now opens Staff on that keeper's card, glowing.
 
 No new words: in "What next?" (O1), eggs or young being eaten and hungry fry ("Look after the young", the clutch's own
 warning) move to the first group, above bids, shows and rare offers; unclaimed rewards were already one line with
-their count and stay in their group. A counter-offer's Send opens clear of a sideways phone's tab bar.
+their count and stay in their group. A counter-offer's Send opens clear of a sideways phone's tab bar. While the
+guide waits for friends (after the lanes, the fit lane), "What next?"'s guide row says the guide card's own line
+("Finn is very hungry — time to feed it …") and its button does the card's fix ("Feed", "Buy food"…; the way to money
+when the player can't pay, with the reason after the line), in place of the step's first sentence and "Open Tanks".
+A shop card's verdict now follows a change to the tank at once (review 1), with the same words.
 
 ## Settings, the tour, toasts and the animal card
 

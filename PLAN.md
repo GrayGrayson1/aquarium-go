@@ -87,7 +87,9 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 10. **Chunk 23, what the friction pass left, is built and merged on `next`** (2026-12-01, ADR-0059; the section
     below): BACKLOG B-234 (a) to (o), four of B-232 (a)'s guide cases, IDEAS 6 (a tank picker) and the owner's
     answers to OWNER_QUESTIONS O1 to O3, by five Opus 5.5 builders in worktrees (`AquariumGo-wt/c23-*`), Captain 1
-    coordinating. The four checks and the fresh review are being run by the captain:
+    coordinating; then a sixth lane, fit (the merged main chunk was 4,004.81 kB, over the limit, until the bell's
+    drawer became its own chunk; and "What next?"'s guide row), and a round of fixes for the fresh review's findings
+    (`fix/c23-rev`). The four checks and the review are being run by the captain:
     CHECKS: <captain fills in>
     REVIEW: <captain fills in>
     **The release, as 0.11.2, waits for the owner's go-ahead in the session.** `src/data/quests.ts` changed, so the
@@ -123,7 +125,7 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 | 20 | The audit of 2026-11-17: a friendlier game with no dead ends (ADR-0056) | Done 2026-11-17 (released in 0.10.0; Chase, at the owner's request). 257 findings in ten areas fixed; the owner's ten answers built (AUD-001 to AUD-010). Its full run on `658f720`: typecheck, unit 4,761, build, e2e 414 of 415 (the one failure B-204's route walk in WebKit, 10 of 10 alone); `cf0f5cb` before it 415 of 415. Nine area reviews (6 blockers, fixed), three confirmation reviews (2 more, fixed) and a final review (no blockers; its four notes fixed) |
 | 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Done 2026-11-24, released as 0.11.0 (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
 | 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25, released as 0.11.1 on 2026-12-01 (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
-| 23 | What the friction pass left: B-234, IDEAS 6, the owner's answers O1 to O3 (ADR-0059) | Built and merged on `next` 2026-12-01 (Captain 1 coordinating; five Opus 5.5 builders). The four checks and the fresh review are the captain's (CHECKS: <captain fills in>; REVIEW: <captain fills in>). `src/data/quests.ts` changed, so the shared build hash changes and the release deploys the shop server first. Release as 0.11.2 waits for the owner's go-ahead |
+| 23 | What the friction pass left: B-234, IDEAS 6, the owner's answers O1 to O3 (ADR-0059) | Built and merged on `next` 2026-12-01 (Captain 1 coordinating; five Opus 5.5 builders, then the fit lane: the merged main chunk was 4,004.81 kB until the bell's drawer became its own chunk, and "What next?"'s guide row; then a round fixing the fresh review's blocker, a stale shop-card verdict, and its notes, `fix/c23-rev`). The four checks and the fresh review are the captain's (CHECKS: <captain fills in>; REVIEW: <captain fills in>). `src/data/quests.ts` changed, so the shared build hash changes and the release deploys the shop server first. Release as 0.11.2 waits for the owner's go-ahead |
 
 **Last full test runs:** chunk 22's final code `f859bcb`, the owner's Mac, 2026-11-25, from the internal-disk clone under
 `caffeinate -i -s`: typecheck passed; unit 318 files, 4,859 tests passed; build passed; e2e 544 passed, 1 skipped, none
@@ -2165,7 +2167,8 @@ agents as you need … to get this all accomplished." His answers to O1 to O3 ar
 - *How it ran.* Five Opus 5.5 builders at high effort, one lane each in its own worktree under
   `/Volumes/Dev/Projects/AquariumGo-wt/` (`c23-guide`, `c23-build`, `c23-tank`, `c23-market`, `c23-misc`), each
   running its own e2e spec against its own dev server (and a stub shop server for shared cases); Captain 1 (Fable
-  5.2) coordinating and merging them into `next` (`3b304c0` to `7bd1730`). The lane briefs, the builders' reports
+  5.2) coordinating and merging them into `next` (`3b304c0` to `7bd1730`), then a sixth builder's fit lane
+  (`23ee547`, `9c4d16d`, merged in `7b7b8c4`) and a seventh's review-fix round (`fix/c23-rev`, below). The lane briefs, the builders' reports
   (`report-<lane>.md`, each with its commands and their results), logs and screenshots are outside the repo, in
   `/Volumes/Dev/Projects/AquariumGo-captain1/c23/`.
 - *What was built* (the CHANGELOG's 0.11.2 entry is the player's summary; BACKLOG B-234's status has each item).
@@ -2176,7 +2179,8 @@ agents as you need … to get this all accomplished." His answers to O1 to O3 ar
     swipe on a reading counts as use, the guide's timers count only visible time (new `visibleTimer.ts`). The water
     step counts only on the card's Water tab, the seahorse's button says "Open Target", and "Follow {name}" and "Meet
     them" act on the animal they name.
-  - *Build* (B-234 b, c, n): on a phone a new tank's placement starts on a free spot with the camera on it; "Free
+  - *Build* (B-234 b, c, n): a new tank's placement starts on a free spot with the camera on it, on every device (on
+    a phone Place here works at once; a computer's label shows there before the pointer reaches the room); "Free
     spot" takes the "Facility map" chip's place while placing or moving (in the placement bar it took two rows and
     broke `move-tank.spec`'s phone case); the touch bar says two fingers move the room; a Buy & place from an offer
     returns to the offer (new `fromOffer.ts`); Build › Tanks from an offer says the size the animals need and tags
@@ -2196,6 +2200,13 @@ agents as you need … to get this all accomplished." His answers to O1 to O3 ar
     the seven key handlers' sources so the list can't drift); the animal card sideways keeps only its name in the
     header; the Livestock list's place applies only on the way back from its card; a failed tour fetch is retried at
     the next start (a `?retry=n` import); two dev hooks for tests (`social.recheck`, `tourRunning`).
+  - *Fit* (after the lanes; `23ee547`, `9c4d16d`, merge `7b7b8c4`): **the merged build's main chunk was 4,004.81 kB,
+    over the 4,000 kB limit** (each lane had measured only its own growth). The bell's drawer (`AlertsPopover.tsx`)
+    became its own chunk, fetched on the bell's hover or focus, on a press, or 4 s after the bar is up; a failed load
+    closes the bell and the next press fetches the file again (new `lazyRetry.ts` `retryingImport`; the count and the
+    guarded `focusTank` moved to new `alertsCommon.ts`, which `Toasts.tsx` imports): 3,929.38 kB in the captain's
+    build. And "What next?"'s guide row during a wait now says the guide card's line (`guideWait`) and does its fix
+    (`waitFix`), with the way to money when the player can't pay (`nextBest.ts`, `ui-c23-fit-next`).
 - *Deviation from an answer.* O3 asked for "Shared · 2" with the ▾; with both, the speed buttons ran 10 px into the
   money at 360 px, so the count took the ▾'s place (OWNER_QUESTIONS O5 asks the owner).
 - *Tests changed on purpose* (each said in its commit): `friction.spec` A-4 (the wizard from an animal's card now
@@ -2213,16 +2224,43 @@ agents as you need … to get this all accomplished." His answers to O1 to O3 ar
   that walk the guide pass unchanged. **No `src/sim` or `src/types` file changed**; no command kind, save field,
   schema version, dependency or migration. Outside the lanes' own files: `shellStore.ts` (the `'tanks'` popover),
   `debugHooks.ts` (two test hooks), `BuildPanel.tsx` (two exports), shared CSS (`hud.css`, `cards.css`,
-  `panels.css`).
+  `panels.css`); and from the fit lane `TopBar.tsx`, `AlertsPopover.tsx`, the new `alertsCommon.ts` and
+  `lazyRetry.ts`, `Toasts.tsx`'s import and `nextBest.ts`'s guide row.
 - *Every new or changed line of text* is in `docs/agent/design/CHUNK-23/WORDS.md`.
 - *Left open:* BACKLOG B-235 (the guide's five other B-232 (a) cases, "Assign one" landing on the button, moving a
   tank not starting on a free spot, two toast overlaps seen sideways, and the rest); OWNER_QUESTIONS O4 (the words)
   and O5 (the pill's ▾).
-- *The review.* REVIEW: <captain fills in>
+- *The fresh review* (`/Volumes/Dev/Projects/AquariumGo-captain1/c23/review-1.md`, on `6fd601f..b7b762e`): one
+  blocker and ten notes; the fixes are one builder's round on `fix/c23-rev`, each in its own commit with its test:
+  - *Blocker (1): a shop card's verdict went stale after a tank change* and then disagreed with the offer page (O2):
+    its cache key held the tanks' water, size, temperature and residents and a 4-game-hour stretch, but the preview
+    reads the lid, the decor, the equipment, pH, maturity and more, so after a lid came off the card kept its verdict
+    for up to 4 game hours, and for good while paused. Each offer is now keyed on its own animals and, for each of its
+    own suitable tanks only, a fingerprint of the tank's compat context and residents rounded as the compat engine's
+    cache rounds them (`cardVerdict.ts` `tankVerdictPrint`); the time stretch went. A change in another water's tanks
+    leaves an offer alone (finding 6). grand-hall (8 tanks, 16 offers): 8.6 ms cold, 0.25 ms a Shop render warm.
+    `ui-c23-market-verdict`: a lid off and back, the pH, an anemone beside a seahorse, with no time passing.
+  - *(2)* `c23-guide.spec` and `c23-market.spec` wrote screenshots to absolute `/Volumes/Dev/…` folders: the calls
+    are gone (no other absolute path under `tests/`).
+  - *(3)* the tank picker after a failed load left the ⌄ "on" over nothing until a reload: it now closes and the next
+    press fetches the file again, as the bell's drawer does; its CSS moved into `hud.css` (a retried import brings no
+    stylesheet). `c23-fit.spec`'s picker case.
+  - *(4)* these docs: the fit lane, "on every device" for the free-spot start (now pinned by a computer case in
+    `c23-build.spec`), `TEST_IDS`' `coach-wait-fix`, the changelog's "What next?" line.
+  - *(7)* "What next?" looks at each clutch once per refresh (was twice); *(8)* `[` and `]` on the picker's list step
+    through the tanks instead of starting a search; *(9)* `c23-misc.spec`'s held-back news case rests the pointer on
+    the danger toast instead of a 1.7 s margin, and `c23-build.spec` taps Place here once the camera's glide ends (the
+    WebKit "element is not stable"; a player sees the button come to rest first); *(10)* TankBar's `focusTank` is
+    `goToTank`; *(11)* "Hire one" isn't offered to a shared-shop member the pool doesn't let hire.
+  - Left (B-235 (i)): the drawer's, the picker's and the tour's retry fetch only their own file (5); the tour's own
+    copy of the retry code and the guide's two short timers on `window.setTimeout` (11).
+  - REVIEW: <captain fills in>
 
 **Checks.** CHECKS: <captain fills in> (the lanes' own runs, in their reports, don't count: they ran in worktrees
 under heavy load, and each measured the main chunk against `next`'s 3,993.34 kB alone: guide +3.14, build +2.36,
-tank +4.09, misc +1.91, market +0.05 kB; only the merged build's figure counts against the 4,000 kB limit).
+tank +4.09, misc +1.91, market +0.05 kB; only the merged build's figure counts against the 4,000 kB limit, and it
+was **4,004.81 kB, over it**, until the fit lane made the bell's drawer its own chunk: 3,929.38 kB; 3,929.65 kB
+after the review-fix round).
 
 ### Audit, 2026-11-11 (Cowork, a cloud sandbox) — merged on 2026-11-17 and released in 0.10.0 with chunk 20
 

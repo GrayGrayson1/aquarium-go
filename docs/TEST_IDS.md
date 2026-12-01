@@ -628,7 +628,7 @@ link.
 
 | test id | element |
 |---|---|
-| `coach-wait-fix` | The guide card's button on a waiting step whose line names a tank's problem: the tank card's own fix ("Feed", "Repair"…, "Open the tank card", "Pick a food" once the food is open) in place of the step's own button |
+| `coach-wait-fix` | The guide card's button on a waiting step whose line names a tank's problem: the tank card's own fix ("Feed", "Repair"…, else "Open the tank card") in place of the step's own button. It goes once its fix is under way (the food picker open: "Pick a food" is then `tutorial-hint`) |
 | `room-free-spot` | The room view's "Free spot" chip, in place of `room-facility-map` while a tank is placed or moved: moves the ghost and the camera to a spot that fits |
 | `build-tanks-need` · `build-tank-fits-<tierId>` | Build › Tanks reached from a shop offer: "{Animals} need at least {n} gallons as adults…", and the "Big enough" tag on each size that fits |
 | `tank-gear-failed` · `tank-gear-failed-jump-<equipmentId>` | The tank card's Equipment tab: the failed-unit lines above Automation, and each line's "Jump to it ↓" |

@@ -14,17 +14,20 @@ new or changed line of text is listed in `docs/agent/design/CHUNK-23/WORDS.md`.
   counts a friend who already tipped during an earlier step. The water step counts only while the card shows its
   Water tab, the seahorse's button says "Open Target" as the step does, and the guide no longer puts a card away
   while Find anything is open, while you swipe a reading, or while the game is in a hidden tab.
-- **Buying a tank on a phone.** Buy & place starts on a spot where the tank fits, with the camera there, so Place
-  here works at once. "Free spot" finds another, and the bar says two fingers move the room. A tank bought from a
-  shop offer's "New tank" goes back to the offer, and Build › Tanks says which sizes are big enough for its animals.
+- **Buying a tank.** Buy & place starts on a spot where the tank fits, with the camera there, on a phone and on a
+  computer: on a phone Place here works at once. "Free spot" finds another, and on a phone the bar says two fingers
+  move the room. A tank bought from a shop offer's "New tank" goes back to the offer, and Build › Tanks says which
+  sizes are big enough for its animals.
 - **Tanks.** A ⌄ beside the tank's name in the tank bar lists every tank with its status and size (with a search
   from eight tanks). A tank in Danger names its problem once. A failed unit is named at the top of Equipment with
   "Jump to it". "Cared for by …" opens that keeper's card, and a tank nobody looks after says "No keeper for this
-  tank" with a way to assign or hire one.
+  tank" with a way to assign or hire one (in a shared shop, hire only for a member who may hire staff).
 - **The shop.** Every animal's card shows how it would get on in your best tank of its water (High risk, for
-  example) before you open it. Market › Supplies has the equipment kind chips. Selling from an animal's card opens
-  on its price.
-- **"What next?"** Eggs being eaten and hungry fry now come first among the things that won't wait.
+  example) before you open it, and it changes as soon as the tank does (a lid, the water, a decoration). Market ›
+  Supplies has the equipment kind chips. Selling from an animal's card opens on its price.
+- **"What next?"** Eggs being eaten and hungry fry now come first among the things that won't wait. While the guide
+  waits and an animal is hungry, its row says what the guide's card says and its button does the same ("Feed",
+  "Buy food"…).
 - **Shared shops.** A member with a spending limit sees what they can spend, with "Ask for money", and the cards and
   the buy button use that limit. The phone's pill shows the number of people here ("Shared · 2").
 - **Smaller things.** On a phone, toasts over an open panel come one at a time, and none is lost. Settings › Play &
