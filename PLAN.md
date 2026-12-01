@@ -78,11 +78,11 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 8. **Chunk 21 is released as 0.11.0** (2026-11-24, ADR-0057; "Releases"): the Collection, rare-hatch reveals and
    "What next?". Open from it: the owner's reading of `docs/agent/design/CHUNK-21/WORDS.md`, OWNER_QUESTIONS group N
    and BACKLOG B-233; `docs/agent/IDEAS.md` has the ideas kept for later.
-9. **Chunk 22, the friction pass, is built on `next` as 0.11.1 and waits for the owner's go-ahead to release**
+9. **Chunk 22, the friction pass, is released as 0.11.1** (2026-12-01; "Releases"). It was built on `next`
    (2026-11-25, ADR-0058; the brief below): 35 small fixes found by playing the game, with no change to what
    anything does. `src/sim`, `src/data` and `src/types` are untouched, so the shared build hash is unchanged: the
    release is GitHub Pages and the Render static site only; the shop server needs no deploy. **Next:** his
-   go-ahead for `main`; his reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
+   reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
    questions); BACKLOG B-234 (what the pass left, the guide's waiting steps first).
 
 ## Status
@@ -112,7 +112,7 @@ chunk. This file, `AGENTS.md` and `CLAUDE.md` replace the retired agent harness
 | Audit | A full audit, with what it found fixed (the owner, 2026-11-11): B-210, B-165, B-181, B-183, B-125, parts of B-121, the shop server's meters, the Pages workflow, unused imports | Done 2026-11-11 in a cloud sandbox (typecheck, unit 4,269 on a stand-in toolchain; the fresh review's two blockers fixed); on the Mac on 2026-11-17 its branch passed typecheck, unit 281 files and 4,269 tests, and the build, and `next` was fast-forwarded to it. Released in 0.10.0 with chunk 20 |
 | 20 | The audit of 2026-11-17: a friendlier game with no dead ends (ADR-0056) | Done 2026-11-17 (released in 0.10.0; Chase, at the owner's request). 257 findings in ten areas fixed; the owner's ten answers built (AUD-001 to AUD-010). Its full run on `658f720`: typecheck, unit 4,761, build, e2e 414 of 415 (the one failure B-204's route walk in WebKit, 10 of 10 alone); `cf0f5cb` before it 415 of 415. Nine area reviews (6 blockers, fixed), three confirmation reviews (2 more, fixed) and a final review (no blockers; its four notes fixed) |
 | 21 | The Collection, rare-hatch reveals and "What next?" (ADR-0057) | Done 2026-11-24, released as 0.11.0 (Chase, at the owner's request; three Opus 5.5 builders). All four checks pass on the final code `b30cc49`: typecheck exit 0, 316 unit files and 4,849 tests, build exit 0, e2e 449 of 449. A fresh review (one blocker, fixed) and a confirmation review (one blocker the fix caused, fixed) |
-| 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25 on `next` as 0.11.1, waiting for the owner's go-ahead to release (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
+| 22 | The friction pass: immediate improvements to the flow, no change to what anything does (ADR-0058) | Done 2026-11-25, released as 0.11.1 on 2026-12-01 (Captain 1, at the owner's request; three Opus 5.5 builders). 46 findings from three play-tests, 35 fixes, UI only (the shared build hash unchanged). All four checks pass on the final code `f859bcb`: typecheck exit 0, 318 unit files and 4,859 tests, build exit 0, e2e 544 passed and 1 skipped (a Chromium-only case). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). Three e2e cases that were intermittent on 0.11.0 too are fixed at their causes |
 
 **Last full test runs:** chunk 22's final code `f859bcb`, the owner's Mac, 2026-11-25, from the internal-disk clone under
 `caffeinate -i -s`: typecheck passed; unit 318 files, 4,859 tests passed; build passed; e2e 544 passed, 1 skipped, none
@@ -2369,6 +2369,16 @@ it by hand with the Render CLI (`docs/ARCHITECTURE.md`; the owner's memory note 
   latest commit"; run alone, in the background) went through this time (`dep-dbkh6lp5efls73d5kt40`, about 10 min, its
   tests first). All three read 0.9.2: both `version.json` files `{"id":"74c9302-…","version":"0.9.2"}`, the shop
   server's `/health` 0.9.2.
+- **0.11.1, released 2026-12-01** at the owner's go-ahead in the session ("go ahead and release 0.11.1"): chunk 22,
+  the friction pass (ADR-0058). `next` (`45fa13e`; the four checks on `f859bcb`) merged onto a fresh `origin/main`
+  in the internal clone as `fd43b0f` (its tree `45fa13e`'s) and pushed; the Pages run 46699582297 passed (its tests
+  first) and `version.json` reads `{"id":"fd43b0f-…","version":"0.11.1"}`. Then the Render site
+  (`dep-dc7g4lvavr4c73d5de50`, the latest commit, about 14 minutes; `version.json` 0.11.1 about a minute after
+  "Live"). The shop server was not deployed: nothing under `src/sim`, `src/data` or `src/types` changed, so its
+  `/health` still reads 0.11.0 with build `c14ae6b5b2a29ebf`, which is 0.11.1's too.
+  `npx vite-node scripts/shared-smoke.ts` against the live server: 27 of 27. The words
+  (`docs/agent/design/CHUNK-22/WORDS.md`) went out as built; the owner reads them, and OWNER_QUESTIONS group O,
+  after the release.
 - **0.11.0, released 2026-11-24** at the owner's go-ahead in the session ("Just go ahead and release it"). `next`
   (`8f955e1`) merged onto `origin/main` in the internal clone as `2510248` and pushed; the Pages run 45550391828
   passed and `version.json` reads `{"id":"2510248-…","version":"0.11.0"}`. The shared build changed (the new

@@ -1,4 +1,4 @@
-# Session handoff: after chunk 22 (the friction pass: 0.11.1 on `next`, waiting for the owner's go-ahead)
+# Session handoff: after chunk 22 (the friction pass: released as 0.11.1 on 2026-12-01)
 
 For the next agent on Aquarium Go. Chunk 8 was built by Marshall on 2026-10-19; chunk 9 by Chase the same day, at the
 owner's request ("Yes, start", ADR-0043 decision 8). The repo is the memory: `AGENTS.md`, `CLAUDE.md` and `PLAN.md`
@@ -11,7 +11,7 @@ it's used up.
   0.11.0, with no change to what anything does. Nothing under `src/sim`, `src/data` or `src/types` changed: **the
   shared build hash is the same as 0.11.0's** (`c14ae6b5b2a29ebf`), so the release is GitHub Pages and the Render
   static site; the shop server needs no deploy (check its `/health` build still matches after the release).
-- **Status:** built and on `next` as 0.11.1 (pushed); all four checks pass on the final code `f859bcb` (typecheck exit 0; 318 unit files, 4,859 tests; build exit 0, the main chunk 3,993.34 kB of 4,000; e2e 544 passed, 1 skipped, none failed; `859e938` before it the same). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). **Not released: `main` is still 0.11.0 (`2510248`); it waits for the owner's go-ahead.**
+- **Status:** released as 0.11.1 on 2026-12-01 (`main` = `fd43b0f` on Pages and the Render site; the shop server not deployed, its build unchanged; live smoke 27 of 27; PLAN.md "Releases"). Built on `next`; all four checks pass on the final code `f859bcb` (typecheck exit 0; 318 unit files, 4,859 tests; build exit 0, the main chunk 3,993.34 kB of 4,000; e2e 544 passed, 1 skipped, none failed; `859e938` before it the same). A fresh review (one blocker, fixed), a confirmation review and two re-checks (no blockers). **Not released: `main` is still 0.11.0 (`2510248`); it waits for the owner's go-ahead.**
 - **To release** (only with the owner's yes in the session): the routine in the chunk 21 section below, without
   the shop server step; then both `version.json` files and `npx vite-node scripts/shared-smoke.ts`.
 - **Then:** the owner's reading of `docs/agent/design/CHUNK-22/WORDS.md` and OWNER_QUESTIONS group O (four
