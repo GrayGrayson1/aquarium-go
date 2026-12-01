@@ -15,12 +15,13 @@
  * the lid, the habitat from the decor, flow and light from the equipment, pH, salinity, maturity, pods, algae, age,
  * purpose, substrate, stinging pieces, clutches…) and its residents as compat members, rounded exactly as the compat
  * engine's own cache rounds them (`signature` in `src/sim/compat/index.ts`), plus what that cache leaves to the tank
- * size (dims, glass, space). Whenever the page could get a different answer, the card works its answer out again; a
+ * size (dims, glass, space). Within the engine's rounding the page keeps its cached answer until the engine's cache is emptied, and the card
+ * follows that too (`compatCacheEpoch`); so whenever the page gets a different answer, the card does. A
  * change in a tank that isn't one of an offer's suitable tanks leaves that offer alone (finding 6). Pure over the
  * state; node-safe.
  */
 import type { CompatVerdict, GameState, ShopOffer, Tank } from '@/types';
-import { previewAddition } from '@/sim/compat';
+import { compatCacheEpoch, previewAddition } from '@/sim/compat';
 import { tankContext, tankMembers } from '@/sim/compat/context';
 import { fitsEnvironment } from '@/sim/compat/salinity';
 import { withResidentIndex } from '@/sim/residents';
@@ -126,7 +127,7 @@ function offerPrint(o: ShopOffer): string {
 let unreadable = 0;
 
 /** A small cache: an offer's verdict for one key. */
-const cache = new Map<string, { key: string; v: CardVerdict | null }>();
+const cache = new Map<string, { key: string; epoch: number; v: CardVerdict | null }>();
 /** How many previews ran (tests read it to see the cache work). */
 export const cardVerdictStats = { runs: 0 };
 
@@ -152,16 +153,19 @@ export function cardVerdicts(g: GameState, offers: readonly ShopOffer[]): Map<st
       return p;
     };
     const out = new Map<string, CardVerdict | null>();
+    // (the confirmation review, note 1: the engine caches by rounded values, and the page asks it afresh once that
+    // cache is emptied; so does the card. Note 2: the tank's name is part of what the card says.)
+    const epoch = compatCacheEpoch();
     for (const o of offers) {
-      const k = `${g.saveId ?? ''}|${offerPrint(o)}|${suitableTanks(g, o).map(printOf).join('|')}`;
+      const k = `${g.saveId ?? ''}|${offerPrint(o)}|${suitableTanks(g, o).map((t) => `${printOf(t)}~${t.name}`).join('|')}`;
       const hit = cache.get(o.id);
-      if (hit && hit.key === k) {
+      if (hit && hit.key === k && hit.epoch === epoch) {
         out.set(o.id, hit.v);
         continue;
       }
       cardVerdictStats.runs++;
       const v = offerCardVerdict(g, o);
-      cache.set(o.id, { key: k, v });
+      cache.set(o.id, { key: k, epoch: compatCacheEpoch(), v });
       out.set(o.id, v);
     }
     if (cache.size > offers.length * 2 + 32) for (const id of [...cache.keys()]) if (!out.has(id)) cache.delete(id);

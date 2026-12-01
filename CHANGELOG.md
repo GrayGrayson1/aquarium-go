@@ -27,7 +27,7 @@ new or changed line of text is listed in `docs/agent/design/CHUNK-23/WORDS.md`.
   Supplies has the equipment kind chips. Selling from an animal's card opens on its price.
 - **"What next?"** Eggs being eaten and hungry fry now come first among the things that won't wait. While the guide
   waits and an animal is hungry, its row says what the guide's card says and its button does the same ("Feed",
-  "Buy food"…).
+  "Buy food"…), or shows the way to money when you can't pay.
 - **Shared shops.** A member with a spending limit sees what they can spend, with "Ask for money", and the cards and
   the buy button use that limit. The phone's pill shows the number of people here ("Shared · 2").
 - **Smaller things.** On a phone, toasts over an open panel come one at a time, and none is lost. Settings › Play &

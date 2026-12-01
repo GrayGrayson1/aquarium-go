@@ -11,7 +11,7 @@ import type { GameState } from '@/types';
 import { FIXTURES } from '@/dev/fixtures';
 import { buildScenario, type ScenarioRecipe } from '@/dev/scenario';
 import { RECIPE_FORMAT, RECIPE_VERSION } from '@/dev/scenario/recipe';
-import { previewAddition } from '@/sim/compat';
+import { clearCompatCache, previewAddition } from '@/sim/compat';
 import { getEquipmentDef } from '@/data/catalog/equipment';
 import { cardVerdicts, cardVerdictStats, offerCardVerdict } from '@/ui/panels/market/cardVerdict';
 
@@ -170,5 +170,30 @@ describe('chunk 23 review 1: the card follows the page at once after a tank chan
     // nothing changes: neither
     cardVerdicts(structuredClone(g), stock);
     expect(cardVerdictStats.runs).toBe(runs + 2);
+  });
+
+  it('the confirmation review, note 1: a value moved inside the engine’s rounding; once the engine asks afresh, so does the card', () => {
+    const g = lidShop();
+    const tank = tankNamed(g, 'Spare');
+    tank.water.pH = 7.96;
+    clearCompatCache();
+    const before = cardOf(g, 'betta');
+    expect(before).toBe(pageOf(g, tank.id, 'betta'));
+    tank.water.pH = 8.04; // (the same tenth: the engine's cache answers as before, for the page and the card)
+    expect(cardOf(g, 'betta')).toBe(pageOf(g, tank.id, 'betta'));
+    clearCompatCache(); // (as the world does after a command)
+    const page = pageOf(g, tank.id, 'betta');
+    expect(page).not.toBe(before);
+    expect(cardOf(g, 'betta')).toBe(page);
+  });
+
+  it('the confirmation review, note 2: a renamed tank is named on the card', () => {
+    const g = lidShop();
+    const tank = tankNamed(g, 'Spare');
+    cardVerdicts(g, g.market.stock);
+    tank.name = 'Betta Loft';
+    const names = [...cardVerdicts(g, g.market.stock).values()].map((v) => v?.tankName).filter(Boolean);
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain('Spare');
   });
 });
