@@ -4,6 +4,40 @@ The version shows on the title screen (top corner) and in Settings › About, an
 names it. Every deploy bumps `version` in package.json and adds an entry here: patch (0.3.x) for fixes and small
 additions, minor (0.x.0) for new features. `tests/sim/version.test.ts` fails if the two disagree.
 
+## 0.11.2 — 2026-12-01
+
+The rest of the friction pass (the owner's request and his answers, ADR-0059), and a quick way to any tank. Every
+new or changed line of text is listed in `docs/agent/design/CHUNK-23/WORDS.md`.
+
+- **The guide.** While the guide waits for friends and an animal is starving or very hungry, its button now does
+  what its line says ("Feed", "Buy food", "Repair"…), and the guide turns ×3 back to normal speed. "A visitor!"
+  counts a friend who already tipped during an earlier step. The water step counts only while the card shows its
+  Water tab, the seahorse's button says "Open Target" as the step does, and the guide no longer puts a card away
+  while Find anything is open, while you swipe a reading, or while the game is in a hidden tab.
+- **Buying a tank.** Buy & place starts on a spot where the tank fits, with the camera there, on a phone and on a
+  computer: on a phone Place here works at once. "Free spot" finds another, and on a phone the bar says two fingers
+  move the room. A tank bought from a shop offer's "New tank" goes back to the offer, and Build › Tanks says which
+  sizes are big enough for its animals.
+- **Tanks.** A ⌄ beside the tank's name in the tank bar lists every tank with its status and size (with a search
+  from eight tanks). A tank in Danger names its problem once. A failed unit is named at the top of Equipment with
+  "Jump to it". "Cared for by …" opens that keeper's card, and a tank nobody looks after says "No keeper for this
+  tank" with a way to assign or hire one (in a shared shop, hire only for a member who may hire staff).
+- **The shop.** Every animal's card shows how it would get on in your best tank of its water (High risk, for
+  example) before you open it, and it changes as soon as the tank does (a lid, the water, a decoration). Market ›
+  Supplies has the equipment kind chips. Selling from an animal's card opens on its price.
+- **"What next?"** Eggs being eaten and hungry fry now come first among the things that won't wait. While the guide
+  waits and an animal is hungry, its row says what the guide's card says and its button does the same ("Feed",
+  "Buy food"…), or shows the way to money when you can't pay.
+- **Shared shops.** A member with a spending limit sees what they can spend, with "Ask for money", and the cards and
+  the buy button use that limit. The phone's pill shows the number of people here ("Shared · 2").
+- **Smaller things.** On a phone, toasts over an open panel come one at a time, and none is lost. Settings › Play &
+  access lists the keyboard shortcuts on a computer. On a phone held sideways an animal's card keeps only its name
+  in the header, and a counter-offer's Send is no longer under the tab bar. The Livestock list returns to your place
+  only on the way back from an animal's card. "Claim all" is ready again as soon as every reward is in. If the tour
+  can't load, "Show me around" tries again.
+- For shared shops: the simulation's shared build changed (the guide's "A visitor!" step), so the game and the shop
+  server go out together.
+
 ## 0.11.1 — 2026-11-25
 
 Less friction, nothing changed in what the game does (the owner's request, ADR-0058): 35 small fixes found by

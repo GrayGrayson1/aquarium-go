@@ -39,10 +39,38 @@ type SortKey = 'value' | 'age' | 'name' | 'health';
 /**
  * chunk 22 (ADR-0058, L-2) — the Animals list as it was when an animal's card opened from it: its search, filters,
  * ticked animals, how many rows were showing and where it was scrolled. The panel closes for the card, so the next
- * Livestock panel that opens on Animals in this aquarium (Back from the card, or the dock) comes back there, once.
- * UI only: never saved.
+ * Livestock panel that opens on Animals in this aquarium comes back there, once. UI only: never saved.
+ * chunk 23 (B-234 o i): only on the way back from that card (`placeApplies`): it had no time limit, so a Livestock
+ * opened from the dock much later came back to an old search and scroll.
  */
-let animalsPlace: { saveId: string; q: string; tankF: string; speciesF: string; status: StatusFilter; sort: SortKey; filtersOpen: boolean; picked: string[]; shown: number; top: number } | null = null;
+type AnimalsPlace = { saveId: string; q: string; tankF: string; speciesF: string; status: StatusFilter; sort: SortKey; filtersOpen: boolean; picked: string[]; shown: number; top: number; /** the animal whose card opened */ creatureId: string; /** when that card closed (performance.now()) */ closedAt: number | null };
+let animalsPlace: AnimalsPlace | null = null;
+let stopPlaceWatch: (() => void) | null = null;
+
+/** chunk 23 (B-234 o i) — how soon after the card closes the list may still come back (Back opens it in the same moment). */
+export const PLACE_AFTER_CARD_MS = 1500;
+
+/** The remembered place applies while its animal's card is open, or just after it closed. (pure; exported for tests) */
+export function placeApplies(p: Pick<AnimalsPlace, 'creatureId' | 'closedAt'> | null, selectedId: string | null, now: number): boolean {
+  if (!p) return false;
+  if (selectedId === p.creatureId) return true;
+  return p.closedAt !== null && now - p.closedAt <= PLACE_AFTER_CARD_MS;
+}
+
+function forgetPlace(): void {
+  stopPlaceWatch?.();
+  stopPlaceWatch = null;
+  animalsPlace = null;
+}
+
+/** Keep the list's place for the card it opens, noting when that card closes. */
+function keepPlace(place: AnimalsPlace): void {
+  forgetPlace();
+  animalsPlace = place;
+  stopPlaceWatch = useUI.subscribe((s, prev) => {
+    if (animalsPlace && animalsPlace.closedAt === null && prev.selectedCreatureId === animalsPlace.creatureId && s.selectedCreatureId !== animalsPlace.creatureId) animalsPlace.closedAt = performance.now();
+  });
+}
 
 export function LivestockPanel() {
   const g = usePanelGame(900);
@@ -50,11 +78,12 @@ export function LivestockPanel() {
   const selectedId = useUI((s) => s.selectedCreatureId);
   // (read once, as the panel mounts; a link to another tab or a filter drops it)
   const [back] = useState(() => {
-    const t = useUI.getState().panelTarget;
-    return animalsPlace && animalsPlace.saveId === useGame.getState().game?.saveId && (!t || t === 'tab:animals') ? animalsPlace : null;
+    const ui = useUI.getState();
+    const t = ui.panelTarget;
+    return animalsPlace && animalsPlace.saveId === useGame.getState().game?.saveId && (!t || t === 'tab:animals') && placeApplies(animalsPlace, ui.selectedCreatureId, performance.now()) ? animalsPlace : null;
   });
   useEffect(() => {
-    animalsPlace = null;
+    forgetPlace();
   }, []);
   const [tab, setTab] = useState<Tab>('animals');
   const [q, setQ] = useState(back?.q ?? '');
@@ -285,7 +314,7 @@ export function LivestockPanel() {
           resetKey={`${q}|${tankF}|${speciesF}|${status}|${sort}`}
           listRef={listRef}
           initialShown={back?.shown}
-          onLeave={(shown, top) => (animalsPlace = { saveId: g.saveId, q, tankF, speciesF, status, sort, filtersOpen, picked: [...picked], shown, top })}
+          onLeave={(shown, top, creatureId) => keepPlace({ saveId: g.saveId, q, tankF, speciesF, status, sort, filtersOpen, picked: [...picked], shown, top, creatureId, closedAt: null })}
           onlyAttention={status === 'attention' && !q.trim() && tankF === 'all' && speciesF === 'all'}
           onReset={() => {
             setQ('');
@@ -369,7 +398,7 @@ export function LivestockPanel() {
   );
 }
 
-function AnimalList({ g, list, values, tankName, well, listedIds, picked, onPick, selectedId, totalAlive, resetKey, onReset, listRef, initialShown, onLeave, onlyAttention }: { g: GameState; list: Creature[]; values: Map<string, number>; tankName: Map<string, string>; well: Map<string, { status: 'good' | 'watch' | 'danger'; headline: string; note?: string }>; listedIds: Set<string>; picked: Set<string>; onPick: (id: string, on: boolean) => void; selectedId: string | null; totalAlive: number; resetKey: string; onReset: () => void; listRef: RefObject<HTMLUListElement | null>; initialShown?: number; onLeave: (shown: number, top: number) => void; onlyAttention: boolean }) {
+function AnimalList({ g, list, values, tankName, well, listedIds, picked, onPick, selectedId, totalAlive, resetKey, onReset, listRef, initialShown, onLeave, onlyAttention }: { g: GameState; list: Creature[]; values: Map<string, number>; tankName: Map<string, string>; well: Map<string, { status: 'good' | 'watch' | 'danger'; headline: string; note?: string }>; listedIds: Set<string>; picked: Set<string>; onPick: (id: string, on: boolean) => void; selectedId: string | null; totalAlive: number; resetKey: string; onReset: () => void; listRef: RefObject<HTMLUListElement | null>; initialShown?: number; onLeave: (shown: number, top: number, creatureId: string) => void; onlyAttention: boolean }) {
   const { phone, close } = useSheet();
   const { t } = useTempText(); // Audit 2026-11-17 (D8): condition notes carry the sim's °C
   // lane:fix-panels — rows mount a page at a time (every row asks for a portrait render; 337 at once stuttered the tank)
@@ -397,7 +426,7 @@ function AnimalList({ g, list, values, tankName, well, listedIds, picked, onPick
         const listed = listedIds.has(c.id);
         const status = activeBreeding(safe(() => breedingStatus(g, c.id), null));
         const open = () => {
-          onLeave(shown, listRef.current?.closest('.pn-body')?.scrollTop ?? 0); // chunk 22 (L-2)
+          onLeave(shown, listRef.current?.closest('.pn-body')?.scrollTop ?? 0, c.id); // chunk 22 (L-2)
           useUI.getState().set({ selectedCreatureId: c.id, ...(c.tankId ? { focusedTankId: c.tankId, view: 'tank' as const } : {}) });
           // lane:qa-play — on desktop too: the creature card never shows while a panel is open (one docked card, see
           // hud/cardDock.ts), so "Open X's card" used to only highlight the row. Livestock reopens from the dock.

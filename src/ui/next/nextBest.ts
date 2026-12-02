@@ -14,10 +14,14 @@
  *  2. guide    The first-hour guide's current step while it runs and its card is shown: with Settings › Guide hints
  *              off the rest of the UI treats the guide as not running (the panels' aside rule, the toasts), and so
  *              does this (chunk 21 review S4). It does what the guide card's own button does (`showMe`, or the
- *              Market when no animal is left to show). While the guide runs only rules 1 to 4 are listed, so nothing
- *              pulls the player away from it; rule 3's "Open the Market" is left out when the guide's step already
- *              goes there (its way to money stays), and
- *              rule 4 when the step is itself a feeding step (each would be the same thing twice). [one]
+ *              Market when no animal is left to show), and says what the card says. On a step that waits (chunk 23,
+ *              B-234 a) that is `guideWait`'s line, and when the line names a fix (an animal in trouble, a tank
+ *              friends won't visit) the card's button is that fix (`waitFix`: "Feed", "Buy food", "Water change"…),
+ *              so this row's is too (as a way to money when it buys what the player can't pay for, as rules 1 and 4
+ *              do). While the guide runs only rules 1 to 4 are listed, so nothing pulls the player away from it;
+ *              rule 3's "Open the Market" is left out when the guide's step already goes there (its way to money
+ *              stays), and rule 4 when the step is itself a feeding step, or a hungry tank's row does just what the
+ *              guide's fix does (each would be the same thing twice). [one]
  *  3. empty    An empty aquarium (chunk 21 review S2): no tank at all → Build › Tanks, in the tank bar's words ("No
  *              tank · Buy one"); tanks but no animal in them → the Market, in the guide's words ("Friends come to see
  *              your animals…", "Open the Market"). Either becomes the way to money when even the cheapest tank, or
@@ -27,16 +31,19 @@
  *  5. care     Any other tank the bell marks amber (water to watch, food running low, failed or worn gear, gear that
  *              can't help, Auto-feed paused, a struggling plant): its first line's fix. The brief's list didn't name
  *              watch-level tank problems; they come after hungry animals and before anything optional. [tank order]
- *  6. expiring Something that won't wait: bids on the player's listings (they lapse within minutes of real time);
- *              the show whose entries close soonest, within SHOW_SOON_HOURS, that the player can enter (the show's
+ *  6. expiring Something that won't wait: young dying now (chunk 23, the owner's O1, "Dying young first": a clutch
+ *              whose eggs or young are being eaten or swept away, or whose fry are hungry: the clutch card's own
+ *              warnings, at most two, first in this rule); bids on the player's listings (they lapse within minutes
+ *              of real time); the show whose entries close soonest, within SHOW_SOON_HOURS, that the player can enter (the show's
  *              own closed check, a class an animal or tank of theirs is eligible for, the fee affordable, nothing of
  *              theirs entered in it yet); the Prismatic or rare animal (the Market dot's rule) leaving the shop
  *              soonest, within OFFER_SOON_HOURS, that they can buy (its species open to them, a tank of its water,
  *              affordable). The game keeps no list of offers a player is watching, so "an offer you are watching" is
  *              read as the rare stock the Market's dot already points at. [bids, then soonest first]
- *  7. ready    Something to collect or decide: quest rewards to claim; new show results; an automation problem
- *              (Operations' Problems, at most two); young that need a hand (the clutch card's own warnings, at most
- *              two); in a shared shop, money requests the player may answer (`asksFor`). [that order]
+ *  7. ready    Something to collect or decide: quest rewards to claim (one line with their count, however many);
+ *              new show results; an automation problem (Operations' Problems, at most two); young that need a hand
+ *              in time (no room to grow: the clutch card's other warnings; with the young of rule 6, at most two
+ *              clutches in all); in a shared shop, money requests the player may answer (`asksFor`). [that order]
  *  8. unlock   Moving up a facility level, else the cheapest research project that can start now (none running, and
  *              one that still teaches something), when the player can pay for it. [that order]
  *  9. quest    The active board quest nearest done, at least half way (QUEST_NEAR). [most done first]
@@ -57,7 +64,8 @@ import type { Route } from '../nav/routes';
 import { fixForAttention, type FixLink, type FixTo } from '../common/fixLinks';
 import { tankAttention, unseenShowResults, type AttentionItem } from '../common/notify';
 import { TANK_STATUS_WORD } from '../common/tankStatus';
-import { currentCoachStep, friendWait } from '../tutorial/guideText';
+import { currentCoachStep, guideWait } from '../tutorial/guideText';
+import { waitFix } from '../tutorial/guideFix'; // chunk 23 (fit)
 import { opsSnapshot } from '../common/ops';
 import { issueViews, whenText } from '../panels/operations/issues';
 import { visiblyRare } from '../panels/market/offerGenetics';
@@ -256,19 +264,28 @@ export function guideShowMe(step: { id: string; hintTarget: string; body: string
   return step.id === 'observe' && target === 'scene' ? 'follow-starter' : target;
 }
 
-function guideAction(g: GameState, ctx: NextContext): Ranked | null {
+function guideAction(g: GameState, ctx: NextContext, money: number, member: NextContext['member']): Ranked | null {
   if (ctx.hints === false) return null; // (Guide hints off: the guide is out of sight, so it isn't "running" here)
   const cur = attempt(() => currentCoachStep(g, !!ctx.fine), null);
   if (!cur) return null;
-  const wait = attempt(() => friendWait(g, cur.step.id), null);
+  // the card's own line and button on a step that waits (TutorialCoach: `guideWait`, then `waitFix`)
+  const wait = attempt(() => guideWait(g, cur.step.id), null);
+  const fix = attempt(() => waitFix(g, wait), null);
   const where = `Guide · ${cur.shownIndex + 1} of ${cur.shownTotal}`;
+  const base = { key: `guide:${cur.step.id}`, rule: 'guide' as const, where, title: cur.title, sub: 0 };
   // (the card's own way forward when no animal is left to show: the Market)
-  const to: NextTo = wait?.action === 'market' ? { kind: 'route', route: { kind: 'panel', panel: 'market', tab: 'shop' } } : { kind: 'guide', action: guideShowMe(cur.step) };
-  return { key: `guide:${cur.step.id}`, rule: 'guide', where, title: cur.title, why: wait?.text ?? firstSentence(cur.body), to, sub: 0 };
+  if (wait?.action === 'market') return { ...base, why: wait.text, to: { kind: 'route', route: { kind: 'panel', panel: 'market', tab: 'shop' } } };
+  if (wait && fix) {
+    const poor = unaffordable(g, fix, money, member);
+    return { ...base, why: poor ? `${wait.text} ${poor.why}` : wait.text, to: poor ? poor.to : { kind: 'fix', to: fix.to } };
+  }
+  return { ...base, why: wait?.text ?? firstSentence(cur.body), to: { kind: 'guide', action: guideShowMe(cur.step) } };
 }
 
 /** Is the guide's step a feeding step (its button opens the food or Target feed)? */
 const feedingStep = (a: NextAction): boolean => a.to.kind === 'guide' && (a.to.action === 'tool-feed' || a.to.action === 'tool-target-feed');
+/** Do two actions go to the same place (the guide's fix and a tank's row for the same tank)? */
+const sameTo = (a: NextAction, b: NextAction): boolean => JSON.stringify(a.to) === JSON.stringify(b.to);
 
 // ───────────────────────────── an empty aquarium (rule 3) ─────────────────────────────
 
@@ -302,8 +319,9 @@ function emptyAction(g: GameState, money: number, member: NextContext['member'])
 
 // ───────────────────────────── expiring (rule 6) ─────────────────────────────
 
-function expiringActions(g: GameState, spare: number): Ranked[] {
-  const out: Ranked[] = [];
+function expiringActions(g: GameState, spare: number, young: readonly Ranked[]): Ranked[] {
+  // young dying now come first (chunk 23, O1: their sub is below the bids')
+  const out: Ranked[] = young.filter((y) => y.rule === 'expiring');
   const now = g.clock.hour;
   // bids waiting for an answer on the player's listings (bidsAwaiting's count)
   let bids = 0;
@@ -371,9 +389,43 @@ function expiringActions(g: GameState, spare: number): Ranked[] {
   return out;
 }
 
+// ───────────────────────────── young that need a hand (rules 6 and 7) ─────────────────────────────
+
+/** A clutch card warning that means the young are dying now: hungry fry (rule 6); the eaten or swept-away ones are `!safe`. */
+const HUNGRY_YOUNG = /^Hungry\b/;
+/** The room check's warnings ("No room in …", "Room for only …"): a problem for later, not now. */
+const ROOM_YOUNG = /^(?:No room in|Room for only)\b/;
+
+/**
+ * The clutches whose card warns of something, at most MAX_PER_SOURCE, the dying ones first (chunk 23, O1): eggs or
+ * young being eaten or swept away (`safe` false) and hungry fry are rule 6's, "something that won't wait", with that
+ * warning as the why; the rest (no room to grow) stay rule 7's. Tank order, then clutch id.
+ */
+function youngActions(g: GameState): Ranked[] {
+  const urgent: Ranked[] = [];
+  const later: Ranked[] = [];
+  const clutches = Object.values(g.clutches ?? {}).filter((c) => !c.infertile);
+  if (!clutches.length) return [];
+  for (const id of g.tankOrder) {
+    const tank = g.tanks[id];
+    if (!tank) continue;
+    const here = clutches.filter((c) => c.tankId === id).sort((a, b) => byKey(a.id, b.id));
+    for (const cl of here) {
+      const st = attempt(() => clutchStatus(g, cl.id), null);
+      if (!st?.warnings.length) continue;
+      const eaten = st.safe ? undefined : st.warnings.find((w) => !HUNGRY_YOUNG.test(w) && !ROOM_YOUNG.test(w));
+      const dying = eaten ?? st.warnings.find((w) => HUNGRY_YOUNG.test(w));
+      const base = { key: `young:${cl.id}`, where: tank.name, title: 'Look after the young', to: { kind: 'route', route: { kind: 'panel', panel: 'livestock', tab: 'young' } } as NextTo };
+      if (dying) urgent.push({ ...base, rule: 'expiring', why: sentence(dying), sub: urgent.length - 100 });
+      else later.push({ ...base, rule: 'ready', why: sentence(st.warnings[0]), sub: 0 });
+    }
+  }
+  return [...urgent, ...later].slice(0, MAX_PER_SOURCE).map((a) => ({ ...a, key: `${a.rule}:${a.key}` }));
+}
+
 // ───────────────────────────── ready to collect or decide (rule 7) ─────────────────────────────
 
-function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
+function readyActions(g: GameState, member: NextContext['member'], young: readonly Ranked[]): Ranked[] {
   const out: Ranked[] = [];
   let sub = 0;
   // quest rewards to claim (Research › Quests: the dock's dot says the same)
@@ -413,31 +465,8 @@ function readyActions(g: GameState, member: NextContext['member']): Ranked[] {
       to: { kind: 'route', route: desk ? { kind: 'panel', panel: 'operations', tab: 'overview', target: 'view:issues' } : { kind: 'panel', panel: 'operations', tab: i.tab } },
       sub: sub++,
     });
-  // young that need a hand: the clutch card's own warnings (eaten here, no room to grow, hungry)
-  let clutches = 0;
-  for (const id of g.tankOrder) {
-    if (clutches >= MAX_PER_SOURCE) break;
-    const tank = g.tanks[id];
-    if (!tank) continue;
-    const here = Object.values(g.clutches ?? {})
-      .filter((c) => c.tankId === id && !c.infertile)
-      .sort((a, b) => byKey(a.id, b.id));
-    for (const cl of here) {
-      if (clutches >= MAX_PER_SOURCE) break;
-      const st = attempt(() => clutchStatus(g, cl.id), null);
-      if (!st?.warnings.length) continue;
-      clutches++;
-      out.push({
-        key: `ready:young:${cl.id}`,
-        rule: 'ready',
-        where: tank.name,
-        title: 'Look after the young',
-        why: sentence(st.warnings[0]),
-        to: { kind: 'route', route: { kind: 'panel', panel: 'livestock', tab: 'young' } },
-        sub: sub++,
-      });
-    }
-  }
+  // young that need a hand in time (no room to grow): the clutch card's other warnings (rule 6 has the dying ones)
+  for (const y of young) if (y.rule === 'ready') out.push({ ...y, sub: sub++ });
   // a shared shop: money requests this player may answer
   if (member) {
     const asks = attempt(() => asksFor(g, member), []);
@@ -539,19 +568,21 @@ export function nextBestActions(g: GameState | null | undefined, ctx: NextContex
   const money = spendable(g, member);
   const all: Ranked[] = [...tankActions(g, money, member)];
   const empty = emptyAction(g, money, member);
-  const guide = guideAction(g, ctx);
+  const guide = guideAction(g, ctx, money, member);
   let list: Ranked[];
   if (guide) {
     all.push(guide);
     // (the guide's own way to the Market when no animal is left to show is the same thing as rule 3's "Open the
     // Market"; but not as its way to money, when no animal is affordable: that one is still listed)
-    const sameAsGuide = empty?.key === 'empty:animals' && guide.to.kind === 'route' && empty.to.kind === 'route' && empty.to.route.kind === 'panel' && empty.to.route.panel === 'market';
+    const sameAsGuide = empty?.key === 'empty:animals' && guide.to.kind === 'route' && guide.to.route.kind === 'panel' && guide.to.route.panel === 'market' && empty.to.kind === 'route' && empty.to.route.kind === 'panel' && empty.to.route.panel === 'market';
     if (empty && !sameAsGuide) all.push(empty);
-    list = all.filter((a) => WITH_GUIDE.has(a.rule) && !(a.rule === 'hungry' && feedingStep(guide)));
+    list = all.filter((a) => WITH_GUIDE.has(a.rule) && !(a.rule === 'hungry' && (feedingStep(guide) || sameTo(a, guide))));
   } else {
     if (empty) all.push(empty);
     const spare = money * OPTIONAL_SHARE;
-    all.push(...expiringActions(g, spare), ...readyActions(g, member), ...unlockActions(g, spare));
+    // (the clutches are looked at once, for both rules: chunk 23 review 1, finding 7)
+    const young = youngActions(g);
+    all.push(...expiringActions(g, spare, young), ...readyActions(g, member, young), ...unlockActions(g, spare));
     const q = questAction(g);
     if (q) all.push(q);
     all.push({ ...COLLECT_ACTION, sub: 0 });

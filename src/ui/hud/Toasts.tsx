@@ -4,9 +4,10 @@
  * Quiet by design — the aquarium is the hero:
  *  - They live in the free column at the top-left, under the tank switcher (beside the tank card when it is open),
  *    so they never cover a right-hand panel and barely touch the tank.
- *  - At most 3 on screen (2 on phones; 1 on a phone held sideways while a sheet is open, in the sheet's header). The
- *    rest wait in a priority queue (danger → warning → celebrations → market/visitors → routine), and stale routine
- *    news is dropped (it is always in the event log).
+ *  - At most 3 on screen (2 on phones; 1 over an open phone sheet: upright at the foot of its list, sideways in the
+ *    sheet's header). The rest wait in a priority queue (danger → warning → celebrations → market/visitors →
+ *    routine), and stale routine news is dropped (it is always in the event log); what a phone sheet holds back
+ *    never goes stale while it waits (chunk 23, B-21).
  *  - The lasting prompts (another tab played further, a new version is ready) head the column, above the toasts.
  *  - Bursts merge: several achievements / unlocks / bids / visitor tips inside a few seconds become one
  *    "3 new achievements" toast that opens the event log.
@@ -23,7 +24,7 @@ import { useUI, type Toast } from '@/state/ui';
 import { useSettings } from '@/state/settings';
 import { sfx } from '@/audio/sfx';
 import { EventIcon, type AnyKind } from './eventIcons';
-import { focusTank } from './AlertsPopover';
+import { focusTank } from './alertsCommon'; // chunk 23 (fit): the bell's drawer is its own chunk
 import { useShell } from '../common/shellStore';
 import { MOBILE_QUERY, SHORT_LANDSCAPE_QUERY, safe, useMedia } from '../common/safe';
 import { tutorialChain } from '@/data/quests';
@@ -31,7 +32,7 @@ import { BOTTOM_SHEET_QUERY } from '../common/Sheet';
 import { useDockedCard } from './cardDock';
 import { SHOW_RESULT_TEXT, UNLOCK_KEY_BY_LABEL, eventLink, unlockWhere, unlockLink, type EventLink } from './eventLinks'; // lane:notify
 import { convertTempText } from '../common/format';
-import { isExpired, pickShown, prio, ttlOf, PREEMPT_AFTER_MS, URGENT_PRIO } from './toastQueue';
+import { heldBack, isExpired, isStale, maxToasts, pickShown, prio, ttlOf, PREEMPT_AFTER_MS, URGENT_PRIO } from './toastQueue';
 import { UpdatePrompt, useNewBuildAvailable } from './UpdatePrompt';
 import { StaleTabBanner, useStaleBanner } from '@/game/StaleTabBanner';
 import { useShared } from '../shared/store'; // chunk 13
@@ -63,11 +64,6 @@ interface Entry {
 }
 
 const MERGE_WINDOW = 6000;
-/** Routine news that waited this long in the queue is dropped (it is in the event log). */
-const STALE_MS = 9000;
-
-/** Routine news that never made it on screen within STALE_MS. */
-const isStale = (e: Entry, now: number, shown: ReadonlyMap<string, number>) => prio(e.kind) <= 3 && now - e.born > STALE_MS && !shown.has(e.key);
 
 /** lane:qa-final — brood-loss warnings (adults eating a clutch, a brood lost in the display). */
 const BROOD_WARNING = /\bare eating .+’s (eggs|larvae|fry|wrigglers|wriggling fry)\b|\bis eating (her|his|their) own\b|’s brood didn’t make it\b/;
@@ -335,6 +331,8 @@ export function Toasts() {
   // a phone held sideways with a sheet open (it covers everything but the top bar): one toast, in the sheet's header
   const sheetUp = useUI((s) => !!s.panel) || !!docked;
   const headerOnly = landscape && screen === 'game' && sheetUp;
+  // chunk 23 (B-21): upright too, two toasts covered the last 110 px of the sheet's list: one at a time over a sheet
+  const oneAtATime = headerOnly || (phone && screen === 'game' && sheetUp);
   const stale = useStaleBanner();
 
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -349,6 +347,12 @@ export function Toasts() {
   /** Keys on screen after the last commit: they stay up until dismissed, whatever arrives behind them. */
   const onScreen = useRef(new Set<string>());
   const [, setRecheck] = useState(0);
+  /**
+   * chunk 23 (B-21) — entries a phone sheet held back at the last commit (`now`) and when each was last held (`at`):
+   * their wait for a slot counts from then, so none goes stale only because the sheet shows one toast at a time.
+   */
+  const held = useRef({ now: new Set<string>(), at: new Map<string, number>() });
+  const heldAt = (key: string, now: number) => (held.current.now.has(key) ? now : held.current.at.get(key));
 
   const add = useCallback((kind: AnyKind, text: string, extra: { tankId?: string; creatureId?: string; listingId?: string; offerId?: string; uiId?: number; source: 'ui' | 'log'; parts?: Entry['parts']; actionLabel?: string }) => {
     const group = groupOf(kind, text, (useGame.getState().game?.tankOrder.length ?? 0) >= 4 /* lane:qa-final */);
@@ -356,7 +360,7 @@ export function Toasts() {
     if (group === 'tip' && extra.source === 'log' && isGuideDoneLine(text)) return;
     const now = performance.now();
     setEntries((list) => {
-      const live = list.filter((e) => !isStale(e, now, shownAt.current) && !(isExpired(e, shownAt.current.get(e.key), now) && !onScreen.current.has(e.key)));
+      const live = list.filter((e) => !isStale(e, now, shownAt.current, heldAt(e.key, now)) && !(isExpired(e, shownAt.current.get(e.key), now) && !onScreen.current.has(e.key)));
       if (group && group !== 'tip') {
         const i = live.findIndex((e) => e.group === group && now - e.born < MERGE_WINDOW);
         if (i >= 0) {
@@ -420,16 +424,20 @@ export function Toasts() {
 
   // Choose what is on screen: what is already up stays up, free slots go by priority (see toastQueue.ts).
   // (the stale-tab banner heads the column and takes one toast's place)
-  const max = headerOnly ? 1 : (phone ? 2 : 3) - (stale ? 1 : 0);
+  const max = maxToasts({ phone, oneAtATime, staleBanner: stale });
   const now = performance.now();
   const eligible = drawer
     ? []
-    : entries.filter((e) => (!quiet || e.kind === 'danger' || e.kind === 'death') && !isStale(e, now, shownAt.current) && !(isExpired(e, shownAt.current.get(e.key), now) && !onScreen.current.has(e.key)));
+    : entries.filter((e) => (!quiet || e.kind === 'danger' || e.kind === 'death') && !isStale(e, now, shownAt.current, heldAt(e.key, now)) && !(isExpired(e, shownAt.current.get(e.key), now) && !onScreen.current.has(e.key)));
   // danger / death news takes the place of routine news that has been up a moment (that toast is then finished)
   const preempt = { bumped: [] as string[] };
   const shown = pickShown(eligible, onScreen.current, max, shownAt.current, now, preempt);
+  const holding = oneAtATime ? heldBack(eligible, shown, { phone, staleBanner: stale }) : [];
   useEffect(() => {
     onScreen.current = new Set(shown.map((e) => e.key));
+    held.current.now = new Set(holding);
+    for (const key of holding) held.current.at.set(key, performance.now());
+    for (const key of held.current.at.keys()) if (!entries.some((e) => e.key === key)) held.current.at.delete(key);
     for (const key of preempt.bumped) dismiss(key);
     for (const e of shown) if (!shownAt.current.has(e.key)) shownAt.current.set(e.key, performance.now());
     if (shownAt.current.size > 400) for (const k of shownAt.current.keys()) if (!onScreen.current.has(k) && !entries.some((e) => e.key === k)) shownAt.current.delete(k);

@@ -24,6 +24,13 @@ const EMPTY: CompatReport = { verdict: 'excellent', score: 100, reasons: [], pai
 
 const CACHE = new Map<string, CompatEvaluation>();
 const CACHE_MAX = 256;
+/**
+ * Counts the times the tank cache was emptied (chunk 23, the confirmation review's note 1). The cache answers by
+ * rounded values, so a caller that keeps its own copy of an answer (the shop cards) can't tell from the values alone
+ * that a fresh evaluation would now differ: it compares this number instead. Not game state; never saved.
+ */
+let cacheEpoch = 0;
+export const compatCacheEpoch = (): number => cacheEpoch;
 
 function signature(members: CompatMember[], ctx: CompatContext): string {
   const m = members
@@ -68,7 +75,10 @@ function cached(members: CompatMember[], ctx: CompatContext): CompatEvaluation {
   const hit = CACHE.get(key);
   if (hit) return hit;
   const res = evaluateComposition(members, ctx);
-  if (CACHE.size >= CACHE_MAX) CACHE.clear();
+  if (CACHE.size >= CACHE_MAX) {
+    CACHE.clear();
+    cacheEpoch++;
+  }
   CACHE.set(key, res);
   return res;
 }
@@ -153,5 +163,6 @@ export function incidentRisks(state: GameState, tankId: string): IncidentRisk[] 
 /** Clear memoised results (tests / hot reload of species data). */
 export function clearCompatCache(): void {
   CACHE.clear();
+  cacheEpoch++;
   PAIR_CACHE.clear();
 }

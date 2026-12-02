@@ -404,7 +404,7 @@ Index-based cone and jar ids, one id for the Operations tools tile, `staff-budge
 | `hud-settings` | The top bar's Settings gear (`aria-pressed` while Settings is open) |
 | `hud-manual-mode` | Manual mode: the amber "Manual mode" pill (desktop) or the amber time pill (phone); opens `#/operations/manual` |
 | `more-operations` · `more-badge-operations` | The More sheet's first row, and its dot |
-| `room-facility-map` | The room view's "Facility map" chip beside `camera-room-reset` |
+| `room-facility-map` | The room view's "Facility map" chip beside `camera-room-reset` (since chunk 23 `room-free-spot` takes its place while a tank is placed or moved) |
 | `panel-operations` · `ops-sub` · `ops-hold-all` | The panel, its sub-line, Hold all (desktop header; the phone Manual mode tile) |
 | `ops-tab-<overview\|water\|feed\|lines\|map>` | The tab strip (Water and Feed from their rooms) |
 | `ops-problems` · `ops-problem-<salt\|eggs\|veg\|live\|fresh\|salt_rate\|fresh_rate\|line>` · `ops-problems-all` · `ops-all-clear` | Overview's Problems (from the Operations Desk), its items, the "All" link, "Everything is running smoothly." |
@@ -618,8 +618,26 @@ link.
 | `shows-entries-see-results` | Shows › Entries, empty with unseen results: "See results" |
 | `research-show-startable` | Research: "See what you can start" in the "No project running" note |
 | `admission-fair` | Visitors: "Set to fair price (${n})" |
-| `shared-pill-tag` | A shared shop's phone pill: "Shared" |
+| `shared-pill-tag` | A shared shop's phone pill: "Shared" ("Shared · {n}" since chunk 23; `is-crowded` with ten or more here) |
 | `clutch-open-tanks` · `breeding-move` | Eggs & fry: the "Tanks" link in a clutch's no-nursery advice; "Move {name}" on a Breeding activity row |
 | `production-pairs-all` · `production-pairs-only-<speciesId>` · `production-pairs-head-<speciesId>` | Production › New line, "Which pair breeds?": the species chips and headings |
 | `listing-create` | (chunk 22) in the introduction while nothing is listed, in the Active heading otherwise: always exactly one |
 | `shared-here-count` | (chunk 22) the people-here count, on the computer's pill |
+
+## Chunk 23, what the friction pass left (ADR-0059)
+
+| test id | element |
+|---|---|
+| `coach-wait-fix` | The guide card's button on a waiting step whose line names a tank's problem: the tank card's own fix ("Feed", "Repair"…, else "Open the tank card") in place of the step's own button. It goes once its fix is under way (the food picker open: "Pick a food" is then `tutorial-hint`) |
+| `room-free-spot` | The room view's "Free spot" chip, in place of `room-facility-map` while a tank is placed or moved: moves the ghost and the camera to a spot that fits |
+| `build-tanks-need` · `build-tank-fits-<tierId>` | Build › Tanks reached from a shop offer: "{Animals} need at least {n} gallons as adults…", and the "Big enough" tag on each size that fits |
+| `tank-gear-failed` · `tank-gear-failed-jump-<equipmentId>` | The tank card's Equipment tab: the failed-unit lines above Automation, and each line's "Jump to it ↓" |
+| `tank-card-no-keeper` | The tank card's header: "No keeper for this tank · Assign one / Hire one" |
+| `tank-pick` · `tank-picker` · `tank-picker-close` · `tank-picker-search` · `tank-pick-<tankId>` | The tank bar's picker button (two tanks or more), the picker (a dialog), its close button, its "Find a tank" box (eight tanks or more), and a row (`aria-current` on the tank in view) |
+| `shop-offer-<i>-verdict` | Market › Shop: the verdict tag on an offer's card (the best of the player's tanks of its water) |
+| `market-can-spend` · `market-ask-money` · `offer-ask-money` | A shared shop, for a member with a spending limit: "You can spend {x} of the pool’s {y}." at the top of the Market, its "Ask for money", and the offer buy bar's "Ask for money" |
+| `supplies-equip-kinds` · `supplies-equip-kind-<kind\|all>` | Market › Supplies › Equipment: the kind chips (more than one kind in the list) |
+| `listing-starter-note` | The listing wizard's price step, opened from the starter's card: the "Your starter is selected" warning |
+| `bid-counter-send` | Market › Listings: a counter-offer's Send |
+| `settings-keys` | Settings › Play & access › Keyboard (a computer only; its own chunk) |
+| `creature-card-details` | On a phone held sideways: the animal card's portrait, species, chips, sex note and ribbons, first in the scrolling body |

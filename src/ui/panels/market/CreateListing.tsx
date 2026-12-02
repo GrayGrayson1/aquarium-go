@@ -70,7 +70,10 @@ export const leaveDetail = (prices: boolean, photo: boolean): string =>
 
 export function CreateListing({ g, seed, onCancel, onDone }: { g: GameState; seed: WizardSeed; onCancel: () => void; onDone: (listingId?: string) => void }) {
   useExpandSheet(); // lane:fix-integrate-ui — the wizard is not a SubView: expand the phone sheet while it is open (P4-09)
-  const [step, setStep] = useState<Step>(seed.kind ? 'items' : 'kind');
+  // chunk 23 (B-234 k, finding A-4) — one animal chosen already (its card's Sell): the wizard opens on its price, one tap
+  // fewer; Back still reaches "Which animal?", and that step's first-companion warning comes along (StarterNote)
+  const [landed] = useState(() => seed.kind === 'creature' && seed.creatureIds?.length === 1);
+  const [step, setStep] = useState<Step>(landed ? 'price' : seed.kind ? 'items' : 'kind');
   const [kind, setKind] = useState<ListingKind | null>(seed.kind ?? null);
   const [ids, setIds] = useState<string[]>(seed.creatureIds ?? []);
   const [tankId, setTankId] = useState<string | null>(seed.tankId ?? null);
@@ -177,6 +180,11 @@ export function CreateListing({ g, seed, onCancel, onDone }: { g: GameState; see
     return { ok: true };
   })();
   const priceValid = reserve > 0 && (!buyNowOn || buyNow > reserve);
+  // (an animal that can't be listed after all, say one already listed, is said on "Which animal?", as before)
+  useEffect(() => {
+    if (landed && step === 'price' && !itemsValid.ok && (kind !== 'creature' || chosen.length !== 1 || !!preview)) setStep('items');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landed, itemsValid.ok, preview]);
 
   const idx = STEPS.findIndex((s) => s.id === step);
   const kindOk = !!kind && available[kind] > 0 && access.listings && (kind !== 'tank' || access.tankAuctions);
@@ -300,6 +308,7 @@ export function CreateListing({ g, seed, onCancel, onDone }: { g: GameState; see
       {step === 'price' && kind && (
         <section className="pn-col pn-gap-4">
           <h3 className="pn-wizard__h">Set your price</h3>
+          {landed && kind !== 'tank' && kind !== 'frag' && <StarterNote chosen={chosen} />}
           <div className="pn-pricehero">
             <span className="pn-tiny pn-muted">Expected fair value</span>
             <span className="pn-pricehero__v">
@@ -574,14 +583,23 @@ function CreaturePicker({ g, kind, eligible, ids, setIds }: { g: GameState; kind
               Buyers pay most for a confirmed male and female. This pair’s sexes {chosen.some((c) => c.sex === 'unknown') ? 'aren’t visible yet' : 'match'}.
             </Callout>
           )}
-          {chosen.some((c) => c.isStarter) && (
-            <Callout tone="watch" icon={<Sparkles size={15} />} title="Your starter is selected">
-              {chosen.find((c) => c.isStarter)?.name} was your very first companion. You can still sell them — just making sure.
-            </Callout>
-          )}
+          <StarterNote chosen={chosen} />
         </>
       )}
     </section>
+  );
+}
+
+/** "Which animal?"'s first-companion warning (chunk 23: also on the price step when the wizard opens there). */
+function StarterNote({ chosen }: { chosen: Creature[] }) {
+  const starter = chosen.find((c) => c.isStarter);
+  if (!starter) return null;
+  return (
+    <div data-testid="listing-starter-note">
+      <Callout tone="watch" icon={<Sparkles size={15} />} title="Your starter is selected">
+        {starter.name} was your very first companion. You can still sell them — just making sure.
+      </Callout>
+    </div>
   );
 }
 

@@ -20,11 +20,21 @@ import { standHeight } from '@/sim/tankSpace';
 import { canAfford, tankKitPrice } from '@/sim/economy';
 import type { Command } from '@/sim/commands';
 import { fmtMoney } from '@/sim/economy/util';
-import { validatePlacement } from '@/sim/facility';
+import { findFreeSpot, validatePlacement } from '@/sim/facility';
 import { tankFootprint, tankOuterSize, WALL_MARGIN_M, FRONT_CLEARANCE_M } from '@/sim/facility/layout';
 import { cameraInput, wasCameraDrag } from '../camera/cameraFX';
+import { focusFacilitySpot } from '../camera/CameraRig';
 import { usePlacementStore } from './placementStore';
 import { resolveFloorTap } from './placementGesture';
+
+/** A touch screen: its first spot shows Rotate and Place here before any tap (the pointer's own type takes over after). */
+const coarsePointer = (): boolean => {
+  try {
+    return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+};
 
 const GOOD = '#4ADE80';
 const BAD = '#F87171';
@@ -169,9 +179,10 @@ export function PlacementGhost() {
   const ghostRef = useRef<GhostState | null>(null);
   /** The preview when the current floor tap began (touch: what a tap confirms). */
   const tapPrev = useRef<GhostState | null>(null);
-  const last = useRef<{ px: number; pz: number } | null>(null);
+  /** The last spot evaluated; `exact` (its own turn) when it was a free spot the game picked, not a snapped pointer. */
+  const last = useRef<{ px: number; pz: number; exact?: number } | null>(null);
   /** Pointer type of the last pointer event over the floor: touch gets tap-to-preview + a Place button. */
-  const [touch, setTouch] = useState(false);
+  const [touch, setTouch] = useState(coarsePointer);
 
   const cancel = useCallback(() => {
     useUI.getState().set({ tool: 'none', placingTankTierId: null, movingTankId: null });
@@ -181,11 +192,13 @@ export function PlacementGhost() {
   }, [moveId]);
 
   const evaluate = useCallback(
-    (px: number, pz: number): GhostState | null => {
+    (px: number, pz: number, exact?: number): GhostState | null => {
       const g = getGame();
       if (!g || !tierId) return null;
-      last.current = { px, pz };
-      const p = snap(g, tierId, px, pz, usePlacementStore.getState().rotY);
+      last.current = { px, pz, exact };
+      const manual = usePlacementStore.getState().rotY;
+      // a free spot the game picked is shown where it is (snapping to the grid could nudge it into a neighbour)
+      const p = exact !== undefined ? { x: px, z: pz, rotY: manual ?? exact } : snap(g, tierId, px, pz, manual);
       const check = validatePlacement(g, tierId, p, moveId ?? undefined);
       let reason = check.reason ?? '';
       let ok = check.ok;
@@ -209,8 +222,50 @@ export function PlacementGhost() {
 
   // re-evaluate when rotation changes
   useEffect(() => {
-    if (last.current) evaluate(last.current.px, last.current.pz);
+    if (last.current) evaluate(last.current.px, last.current.pz, last.current.exact);
   }, [manualRot, evaluate]);
+
+  /**
+   * chunk 23 (B-234 b) — preview the spot the game would pick (Quick buy's) and point the room camera at it: on a phone
+   * the room opened on the first tank, where every spot was "Too close". False when no spot on this floor fits.
+   */
+  const showFreeSpot = useCallback((): boolean => {
+    const g = getGame();
+    if (!g || !tierId) return false;
+    const spot = findFreeSpot(g, tierId);
+    if (!spot) return false;
+    if (usePlacementStore.getState().rotY !== null) {
+      last.current = null; // (the turn's own re-evaluation must not snap the spot)
+      usePlacementStore.getState().set({ rotY: null });
+    }
+    tapPrev.current = null;
+    evaluate(spot.x, spot.z, spot.rotY);
+    const o = tankOuterSize(tierId);
+    focusFacilitySpot({ ...spot, L: o.L, W: o.W, H: o.H, stand: standHeight(tierId) });
+    return true;
+  }, [tierId, evaluate]);
+
+  // a new tank's placement starts on a free spot (moving a tank starts where the player taps, as before)
+  const startedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active || moveId) {
+      startedFor.current = null;
+      return;
+    }
+    if (startedFor.current === tierId) return;
+    startedFor.current = tierId;
+    showFreeSpot();
+  }, [active, moveId, tierId, showFreeSpot]);
+
+  // the room chips' "Free spot" (in place of "Facility map" while placing)
+  const freeAsk = usePlacementStore((s) => s.freeAsk);
+  const seenAsk = useRef(freeAsk);
+  useEffect(() => {
+    if (freeAsk === seenAsk.current) return;
+    seenAsk.current = freeAsk;
+    if (!active) return;
+    if (!showFreeSpot()) useUI.getState().toast(`No spot on this floor fits the ${getTankTier(tierId!).name}.`, 'warning');
+  }, [freeAsk, active, tierId, showFreeSpot]);
 
   const rotate = useCallback((by?: number) => {
     const store = usePlacementStore.getState();
@@ -297,6 +352,8 @@ export function PlacementGhost() {
   if (!active || !fac) return null;
   const size = Math.max(fac.width, fac.depth) * 4 + 20;
   const color = ghost?.ok ? GOOD : BAD;
+  /** The ghost stands on the spot the game picked (no tap of the player's yet): "tap again" wouldn't be true. */
+  const picked = last.current?.exact !== undefined;
   const o = tierId ? tankOuterSize(tierId) : { L: 1, H: 1, W: 1 };
   const labelY = tierId ? standHeight(tierId) + o.H + 0.35 : 1.5;
   const btn: CSSProperties = {
@@ -343,7 +400,9 @@ export function PlacementGhost() {
       {ghost && tierId && (
         <group position={[ghost.x, 0, ghost.z]} rotation={[0, ghost.rotY, 0]}>
           <GhostBody tierId={tierId} color={color} />
-          <Html position={[0, labelY, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          {/* chunk 23 (B-234 n) — under the game's UI layer (.ag-ui, z-index 10) as the room's dots are (chunk 22, S-9):
+              at up to 20 the label and its buttons drew over an open sheet, the placement bar and the top bar */}
+          <Html position={[0, labelY, 0]} center zIndexRange={[9, 0]} style={{ pointerEvents: 'none' }}>
             <div
               data-testid="placement-hint"
               style={{
@@ -351,6 +410,7 @@ export function PlacementGhost() {
                 flexDirection: 'column',
                 alignItems: 'center',
                 gap: 8,
+                width: 'max-content', // (chunk 23: shrink-to-fit squeezed it to a word a line near a screen's middle)
                 maxWidth: 'min(72vw, 360px)',
                 textAlign: 'center',
                 font: '500 12px/1.3 "Inter Variable", Inter, system-ui, sans-serif',
@@ -366,7 +426,9 @@ export function PlacementGhost() {
               <div>
                 <span style={{ color: ghost.ok ? GOOD : BAD, marginRight: 6 }}>{ghost.ok ? '✓' : '✕'}</span>
                 {ghost.ok
-                  ? touch
+                  ? touch && picked
+                    ? `${getTankTier(tierId).name} fits here${moveId ? '' : ` · the kit is ${fmtPrice(purchaseTotal(tierId, getGame()))}`}` // chunk 23: a spot the game picked
+                    : touch
                     ? `${getTankTier(tierId).name} — ${moveId ? 'tap again to move it here' : `tap again to buy the kit (${fmtPrice(purchaseTotal(tierId, getGame()))})`}`
                     : `${getTankTier(tierId).name} — click to ${moveId ? 'move' : `buy kit (${fmtPrice(purchaseTotal(tierId, getGame()))})`} · R rotate · Esc cancel`
                   : ghost.reason}

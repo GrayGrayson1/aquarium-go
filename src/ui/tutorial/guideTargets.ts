@@ -62,7 +62,8 @@ export function guideAim(stepId: string, hintTarget: string, starterId: string, 
       return aim([`[data-tutorial-id="${target}"]`]);
     }
     case 'water':
-      if (s.tankCardOpen) return aim([`[data-testid="tank-card"] [data-param="${waterParamFor(starterId)}"]`, '[data-testid="tank-card"] [data-param]']);
+      // (chunk 23, B-232 a: on another of the card's tabs, its Water tab, where the readings are)
+      if (s.tankCardOpen) return aim([`[data-testid="tank-card"] [data-param="${waterParamFor(starterId)}"]`, '[data-testid="tank-card"] [data-param]', '[data-testid="tank-card"] [role="tab"][data-tab="water"]']);
       return aim(['[data-tutorial-id="tank-card-toggle"]']);
     case 'habitat':
       if (s.tool === 'decor_place') return aim(['.ag-toolhint'], false);
@@ -90,4 +91,17 @@ export function guideAim(stepId: string, hintTarget: string, starterId: string, 
     default:
       return hintTarget.startsWith('dock-') ? aim(dock(hintTarget.slice(5), s)) : null;
   }
+}
+
+/**
+ * chunk 23 (B-234 a, C-3) — a waiting step whose line names a fix (an animal starving, the water hurting it): the
+ * guide's own button, which does it (TutorialCoach, `waitFix`); once a feed fix has the food picker open, the food to
+ * pick, then the tool's instructions. Never dims: the step is still a wait. `kind`: the fix's FixTo kind.
+ */
+export function fixAim(kind: string, s: GuideScreen): GuideAim {
+  if (kind === 'feed') {
+    if (s.popover === 'food' || s.popover === 'target_food') return aim(['.ag-foodlist .ag-food:has(.ag-food__tag):not(.is-empty)', '.ag-foodlist .ag-food:not(.is-empty)'], false);
+    if (s.tool === 'feed' || s.tool === 'target_feed') return aim(['.ag-toolhint'], false, false);
+  }
+  return aim([SHOW_ME], false);
 }

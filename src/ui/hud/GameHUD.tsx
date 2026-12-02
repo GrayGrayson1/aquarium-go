@@ -84,32 +84,66 @@ import { endTour, useTour } from '../tutorial/tourStore'; // chunk 19 (ADR-0055 
  * don't load the tour"). Fetched when a tour starts or a few seconds after the HUD is up, as the welcome-back card is.
  * If it can't be fetched the tour ends and says so, so nothing waits on a card that never comes.
  */
-const loadTour = () => import('../tutorial/Tour');
-const Tour = lazy(() => loadTour().then((m) => ({ default: m.Tour })));
-export const TOUR_LOAD_FAILED = 'The tour didn’t load. Check your connection, then reload the game.';
-function TourFailed() {
-  useEffect(() => {
-    endTour();
-    useUI.getState().toast(TOUR_LOAD_FAILED, 'warning');
-  }, []);
+type TourModule = typeof import('../tutorial/Tour');
+/**
+ * chunk 23 (B-234 o ii) — after a failed fetch, an engine may answer every later import of the same address with the
+ * same failure, without asking the server again (Chromium always; WebKit in a production build, where the chunk was
+ * also preloaded). So the next attempt imports the tour's address with a query of its own: a new fetch. The address
+ * is the one Chromium's error names, else the build's `modulepreload` link for the chunk; same origin, the tour's
+ * file only. With neither (WebKit on the dev server, which asks again by itself) it imports as before.
+ */
+let tourRetry: { url: string; n: number } | null = null;
+const isTourFile = (url: string | undefined): url is string => {
+  try {
+    return !!url && new URL(url).origin === location.origin && /\/Tour[^/]*$/.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+};
+const loadTour = (): Promise<TourModule> =>
+  (tourRetry ? (import(/* @vite-ignore */ `${tourRetry.url}${tourRetry.url.includes('?') ? '&' : '?'}retry=${++tourRetry.n}`) as Promise<TourModule>) : import('../tutorial/Tour')).catch((e: unknown) => {
+    const named = /https?:\/\/[^\s'"]+/.exec(e instanceof Error ? e.message : String(e))?.[0];
+    const url = isTourFile(named) ? named : [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map((l) => l.href).find(isTourFile);
+    if (url) tourRetry = { url: url.replace(/[?&]retry=\d+$/, ''), n: tourRetry?.n ?? 0 };
+    throw e;
+  });
+/** chunk 23 (B-234 o ii) — a fresh lazy component per attempt: React keeps a failed one's error for good. */
+const lazyTour = () => lazy(() => loadTour().then((m) => ({ default: m.Tour })));
+let Tour = lazyTour();
+export const TOUR_LOAD_FAILED = 'The tour didn’t load. Check your connection, then try again.';
+/** The tour ends and says so; `failed` makes the next start fetch its file again. */
+function tourLoadFailed(failed: () => void): void {
+  failed();
+  endTour();
+  useUI.getState().toast(TOUR_LOAD_FAILED, 'warning');
+}
+function TourFailed({ failed }: { failed: () => void }) {
+  useEffect(() => tourLoadFailed(failed), []); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 /** Confirmation review: a fetch that never answers must not leave the tour "running" with nothing on screen (reveals
  *  wait on it, and Escape lives in the chunk). Shown while the chunk loads; gives up after a while. */
 const TOUR_LOAD_WAIT_MS = 10_000;
-function TourLoading() {
+function TourLoading({ failed }: { failed: () => void }) {
   useEffect(() => {
-    const t = window.setTimeout(() => {
-      endTour();
-      useUI.getState().toast(TOUR_LOAD_FAILED, 'warning');
-    }, TOUR_LOAD_WAIT_MS);
+    const t = window.setTimeout(() => tourLoadFailed(failed), TOUR_LOAD_WAIT_MS);
     return () => window.clearTimeout(t);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 function LazyTour() {
   const running = useTour((s) => s.running);
   const [mounted, setMounted] = useState(running);
+  // chunk 23 (B-234 o ii): one failed fetch made every later start fail until a reload. A start after a failure gets a
+  // new lazy component under a new boundary (decided as it renders: the old boundary's fallback would end it first).
+  const tries = useRef({ failed: false, n: 0 });
+  if (running && tries.current.failed) {
+    tries.current = { failed: false, n: tries.current.n + 1 };
+    Tour = lazyTour();
+  }
+  const failed = () => {
+    tries.current.failed = true;
+  };
   useEffect(() => {
     if (running) setMounted(true);
   }, [running]);
@@ -118,8 +152,8 @@ function LazyTour() {
     return () => window.clearTimeout(t);
   }, []);
   return mounted || running ? (
-    <ErrorBoundary name="tour chunk" fallback={running ? <TourFailed /> : null}>
-      <Suspense fallback={running ? <TourLoading /> : null}>
+    <ErrorBoundary key={tries.current.n} name="tour chunk" fallback={running ? <TourFailed failed={failed} /> : null}>
+      <Suspense fallback={running ? <TourLoading failed={failed} /> : null}>
         <Tour />
       </Suspense>
     </ErrorBoundary>

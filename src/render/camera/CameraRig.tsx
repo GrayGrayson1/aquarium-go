@@ -412,18 +412,62 @@ const FOCUS_MIN_DIST = 0.55;
 /** Overview: never spread the exhibit row thinner than this on screen (a 1 m tank stays ≥ 90 px wide). */
 const OVERVIEW_PX_PER_M = 90;
 
-const facilityRequest = { reset: false, focusId: '' as string };
+/** A floor spot to look at (chunk 23, B-234 b): where it is and how big the tank on its stand is (metres). */
+export interface FacilitySpot {
+  x: number;
+  z: number;
+  rotY: number;
+  /** The tank's length, depth and height, and its stand's height. */
+  L: number;
+  W: number;
+  H: number;
+  stand: number;
+}
+
+const facilityRequest = { reset: false, focusId: '' as string, spot: null as FacilitySpot | null };
 
 /** Room view: fly to a tank (a click on it in the room). */
 export function focusFacilityTank(tankId: string): void {
   facilityRequest.focusId = tankId;
   facilityRequest.reset = false;
+  facilityRequest.spot = null;
 }
 
 /** Room view: return to the default overview framing. */
 export function resetFacilityView(): void {
   facilityRequest.reset = true;
   facilityRequest.focusId = '';
+  facilityRequest.spot = null;
+}
+
+/**
+ * chunk 23 (B-234 b) — room view: look at a free spot on the floor, squarely from its front, with some room around it
+ * (placing a tank starts on the spot the game would pick: on a phone the overview showed only the first tank, where
+ * every spot was too close).
+ */
+export function focusFacilitySpot(spot: FacilitySpot): void {
+  facilityRequest.spot = spot;
+  facilityRequest.focusId = '';
+  facilityRequest.reset = false;
+}
+
+/** The spot's framing: the room's own lens and tilt (frameFacility), aimed at the spot's front. */
+function frameFacilitySpot(g: GameState, s: FacilitySpot, viewW: number, viewH: number) {
+  frameFacility(g, null, 'facility', viewW, viewH);
+  const b = facilityCameraBounds(g.facility);
+  const front = s.W / 2 + 0.2;
+  // (aimed between the floor and the ghost's label, which floats over the lid: a short screen kept it in frame too)
+  rig.fTarget.set(s.x + Math.sin(s.rotY) * front, (s.stand + s.H + 0.7) * 0.5, s.z + Math.cos(s.rotY) * front);
+  rig.fYaw = s.rotY;
+  const tv = Math.tan((rig.fFov * Math.PI) / 360);
+  const fr = view.want;
+  const fw = Math.max(60, fr.x1 - fr.x0);
+  const fh = Math.max(60, fr.y1 - fr.y0);
+  // the tank with some floor either side (a neighbour shows; wide screens show more of the room), and its stand plus
+  // the label above it vertically
+  const w = isPhoneLayout(viewW, viewH) ? Math.max(2.4, s.L * 3) : Math.max(4, s.L * 5);
+  const h = s.stand + s.H + 1.6;
+  rig.fDist = clamp(Math.max((w * view.h) / (2 * tv * fw), (h * view.h) / (2 * tv * fh)), b.minDist, b.maxDist);
 }
 
 /** The tank the room camera was last flown to (cleared by a reset or a hand-driven pan/orbit). */
@@ -736,9 +780,12 @@ export function CameraRig() {
             if (want) rig.fHome.dist = 0;
             else saveFacilityHome(size.width, size.height);
           }
+          // chunk 23 (B-234 b) — a placement asked for a free spot as the room opened: there (home stays the overview)
+          if (!want && facilityRequest.spot) frameFacilitySpot(g, facilityRequest.spot, size.width, size.height);
           rig.fFocusId = want ? want.id : '';
           facilityRequest.focusId = '';
           facilityRequest.reset = false;
+          facilityRequest.spot = null;
         }
       }
       if (rig.initialized && mode !== 'photo') {
@@ -772,9 +819,10 @@ export function CameraRig() {
     }
 
     // lane:facrender — room view requests without a key change: fly to a clicked tank / back to the overview
-    if (mode === 'facility' && g && (facilityRequest.reset || facilityRequest.focusId)) {
+    if (mode === 'facility' && g && (facilityRequest.reset || facilityRequest.focusId || facilityRequest.spot)) {
       const want = facilityRequest.focusId ? g.tanks[facilityRequest.focusId] ?? null : null;
       if (want) frameFacilityTank(g, want);
+      else if (facilityRequest.spot && !roomMove) frameFacilitySpot(g, facilityRequest.spot, size.width, size.height); // chunk 23 (B-234 b)
       else if (roomMove || !restoreFacilityHome(size.width, size.height)) {
         frameFacility(g, null, 'facility', size.width, size.height);
         saveFacilityHome(size.width, size.height);
@@ -782,6 +830,7 @@ export function CameraRig() {
       rig.fFocusId = want ? want.id : '';
       facilityRequest.reset = false;
       facilityRequest.focusId = '';
+      facilityRequest.spot = null;
       if (rig.initialized) {
         cameraFX.transitionSeq++;
         rig.tActive = true;

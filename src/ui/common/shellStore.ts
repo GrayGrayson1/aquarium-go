@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { GameSpeed } from '@/types';
 import type { SettingsTab } from '../nav/routes';
 
-export type Popover = null | 'food' | 'target_food' | 'lights' | 'alerts' | 'camera' | 'more' | 'shared' | 'next'; // chunk 19 (QOL-007): + the shared shop's dropdown; chunk 21 (C): + "What next?"
+export type Popover = null | 'food' | 'target_food' | 'lights' | 'alerts' | 'camera' | 'more' | 'shared' | 'next' | 'tanks'; // chunk 19 (QOL-007): + the shared shop's dropdown; chunk 21 (C): + "What next?"; chunk 23 (IDEAS 6): + the tank picker
 
 interface ShellState {
   tankCardOpen: boolean;

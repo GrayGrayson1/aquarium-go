@@ -600,7 +600,8 @@ export function DecorEditor({ tank }: { tank: Tank; fx: TankFXUniforms; tankU: D
         <>
           <GhostMesh def={ghostDef} seed={ghostSeed} ghost={ghost} />
           <Footprint x={ghost.x} y={ghost.y} z={ghost.z} rx={(ghostDef.size.w * ghost.scale) / 2} rz={(ghostDef.size.d * ghost.scale) / 2} rotY={ghost.rotY} color={fpColor} visible />
-          <Html position={[ghost.x, ghost.y, ghost.z]} zIndexRange={[20, 10]} style={{ pointerEvents: 'none' }}>
+          {/* chunk 23 (B-234 n) — the labels stay under the game's UI layer (.ag-ui, z-index 10), as the room's dots do */}
+          <Html position={[ghost.x, ghost.y, ghost.z]} zIndexRange={[9, 0]} style={{ pointerEvents: 'none' }}>
             <div style={{ ...label, borderColor: ghost.ok ? 'rgba(94,234,212,0.5)' : 'rgba(248,113,113,0.6)' }}>
               {ghost.ok ? '✓ ' : '✕ '}
               {ghost.msg}
@@ -612,7 +613,7 @@ export function DecorEditor({ tank }: { tank: Tank; fx: TankFXUniforms; tankU: D
       {hoverInst && hoverDef && (
         <>
           <Footprint x={hoverInst.x} y={hoverInst.y} z={hoverInst.z} rx={(hoverDef.size.w * hoverInst.scale) / 2} rz={(hoverDef.size.d * hoverInst.scale) / 2} rotY={hoverInst.rotY} color={VALID} visible />
-          <Html position={[hoverInst.x, hoverInst.y + hoverDef.size.h * hoverInst.scale, hoverInst.z]} zIndexRange={[20, 10]} style={{ pointerEvents: 'none' }}>
+          <Html position={[hoverInst.x, hoverInst.y + hoverDef.size.h * hoverInst.scale, hoverInst.z]} zIndexRange={[9, 0]} style={{ pointerEvents: 'none' }}>
             <div style={{ ...label, transform: 'translate(-50%, -140%)', ...(sellArmed ? { borderColor: 'rgba(248,113,113,0.6)' } : null) }}>
               {hoverDef.name}
               <span style={{ opacity: sellArmed ? 0.95 : 0.85 }}>{hoverHint}</span>

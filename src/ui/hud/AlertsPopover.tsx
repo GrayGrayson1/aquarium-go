@@ -3,13 +3,16 @@
  * Tank rows are live — they leave when the problem is fixed. Events are "new until read": "Mark read" (or closing the
  * drawer) reads them, "Clear all" also hides them here (the Log panel keeps the full history; rules in
  * ../common/notify.ts). OWNER: lane "ui-shell" (lane:notify — clear all, links, live attention counts).
+ *
+ * chunk 23 (fit) — the drawer is its own chunk, loaded by ./TopBar.tsx; the count and `focusTank` live in
+ * ./alertsCommon.ts (in the main chunk) and are re-exported here for the drawer's tests.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { motion } from 'motion/react';
 import { CircleCheck, TriangleAlert, OctagonAlert, ChevronRight, CheckCheck, ShoppingCart, PowerOff, Eraser, ScrollText, Wrench, Clock, BellRing, X } from 'lucide-react';
 import type { GameEvent, GameState } from '@/types';
-import { useGame, useGameSelector } from '@/state/game';
+import { useGame } from '@/state/game';
 import { useUI } from '@/state/ui';
 import { sfx } from '@/audio/sfx';
 import { useShell } from '../common/shellStore';
@@ -20,14 +23,14 @@ import { useSettings } from '@/state/settings'; // Audit 2026-11-17 (J1)
 import { buyFoodPack, openFoodInSupplies, tankFoodAlert, tankFoodLevel, type TankFoodAlert } from '../common/foodStock';
 import { getFoodDef } from '@/data/catalog/foods';
 import { getEquipmentDef } from '@/data/catalog/equipment';
-import { useTankCardTab } from '../cards/TankCard';
 import { EventIcon } from './eventIcons';
 import { Chip, IconButton, formatMoney } from '../kit';
-import { attentionSummary, autofeedPaused, autofeedPausedText, drawerEvents, eventLine, gearFitItems, isWorn, tankAttention } from '../common/notify'; // lane:notify
+import { autofeedPaused, autofeedPausedText, drawerEvents, eventLine, gearFitItems, isWorn, tankAttention } from '../common/notify'; // lane:notify
 import { mark } from '../common/marks';
 import { Button } from '../kit';
 import { go } from '../nav/router'; // lane:notify (chunk 3)
 import { guardLeave } from '../panels/common/leaveGuard'; // audit B6 review
+import { focusTank, liveAnimal } from './alertsCommon'; // chunk 23 (fit)
 import { useNotifyPermission } from '../notify/deliver'; // lane:notify (chunk 3)
 import { eventLink } from './eventLinks'; // lane:notify
 import { AutomationSection } from './AlertsAutomation'; // lane:automation (chunk 5)
@@ -69,16 +72,7 @@ function wornGear(t: GameState['tanks'][string]): string[] {
   return (t.equipment ?? []).filter(isWorn).map((e) => `${getEquipmentDef(e.defId)?.name ?? 'Equipment'} (${Math.round(e.condition * 100)}%)`);
 }
 
-export function useAlertCount() {
-  // lane:notify — one rule for every dot (common/notify.ts): the sim's status (water, animal welfare, out of food), food
-  // running low, failed equipment (its log line scrolls away in a big facility — G2-06) and gear that can't help
-  const key = useGameSelector((g) => {
-    const a = attentionSummary(g);
-    return `${a.watch}:${a.danger}`;
-  }, '0:0');
-  const [watch, danger] = key.split(':').map(Number);
-  return { watch, danger, total: watch + danger };
-}
+export { useAlertCount, liveAnimal, focusTank } from './alertsCommon';
 
 type Filter = 'all' | 'alerts' | 'market' | 'life';
 const FILTERS: { id: Filter; label: string; kinds: GameEvent['kind'][] | null }[] = [
@@ -87,21 +81,6 @@ const FILTERS: { id: Filter; label: string; kinds: GameEvent['kind'][] | null }[
   { id: 'life', label: 'Life', kinds: ['breeding', 'celebrate', 'visitor', 'unlock'] },
   { id: 'market', label: 'Market', kinds: ['market'] },
 ];
-
-/** audit B8: an event's animal, if it is still here (alive or listed): a dead or sold one's card would only flash. */
-export const liveAnimal = (g: GameState, id: string | undefined): boolean => !!id && (g.creatures[id]?.status === 'alive' || g.creatures[id]?.status === 'listed');
-
-/**
- * The tank view on `tankId`, with its card (on `tab` when given). Audit B6 review: it closes the open panel, so a
- * listing with typed prices asks first, and Leave finishes the whole move (Keep editing changes nothing).
- */
-export function focusTank(tankId: string, openCard = true, tab?: 'gear') {
-  guardLeave(() => {
-    if (tab) useTankCardTab.setState({ want: tab });
-    useUI.getState().set({ focusedTankId: tankId, view: 'tank', panel: null });
-    if (openCard) useShell.getState().set({ tankCardOpen: true });
-  });
-}
 
 function TankAlerts({ game }: { game: GameState }) {
   const rows = game.tankOrder
