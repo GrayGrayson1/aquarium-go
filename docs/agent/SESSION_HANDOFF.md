@@ -24,9 +24,9 @@ it's used up.
 - **The shared build hash changes:** `src/data/quests.ts` ("A visitor!" counts a tip from an earlier step). Nothing
   under `src/types` changed, and of `src/sim` only `compat/index.ts` (a cache counter, not game state); no save field, schema bump, command kind or dependency.
 - **Status:** built and merged on `next`. The four checks and the fresh review are the captain's (PLAN.md chunk 23,
-  "Checks" and "The review"). **Not released: `main` is 0.11.1 (`fd43b0f`); 0.11.2 waits for the owner's go-ahead
-  in the session.**
-- **To release** (only with the owner's yes in the session): the routine in the chunk 21 section below, **with the
+  "Checks" and "The review"). **Released as 0.11.2 on 2026-12-01 (`main` `0057460`; Pages, the shop server
+  and the Render site all read 0.11.2; live smoke 27 of 27; PLAN.md "Releases").**
+- **How it was released** (and how the next one goes, only with the owner's yes in the session): the routine in the chunk 21 section below, **with the
   shop server deployed first, before the Render static site** (the build hash changed, as for 0.11.0; PLAN.md
   "Releases" step 4: never before `main`): merge `next` onto a fresh `origin/main` in the internal clone and push;
   watch the Pages run; deploy the shop server from that `main` commit and check `/health` shows 0.11.2 with a new
